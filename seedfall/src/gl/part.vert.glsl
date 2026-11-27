@@ -19,6 +19,6 @@ void main() {
   } else if (m == 2. || m == 6.)
     p = mix(aA.xyz, n, t) + normalize(cross(n - aA.xyz, uCam - aA.xyz)) * c.x * aA.w * (m > 5. ? 1. + t * 2.5 : 1.);
   gl_Position = uVP * vec4(p, 1.);
-  // billboards and shafts fade out very near the camera
-  vU = c; vX = vec4(aB.xy, aA.w, m); vC = aC * (s || m == 2. ? 1. : smoothstep(.3, m > 5. ? 2. : .9, gl_Position.w));
+  // billboards and shafts fade out very near the camera, shells when the camera comes near them or into them
+  vU = c; vX = vec4(aB.xy, aA.w, m); vC = aC * (s || m == 2. ? 1. : m == 3. ? smoothstep(aA.w * .8, aA.w * 1.6, gl_Position.w) : smoothstep(.3, m > 5. ? 2. : .9, gl_Position.w));
 }

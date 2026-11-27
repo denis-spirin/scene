@@ -1,5 +1,5 @@
 // Main fragment shader: procedural materials, shadowed static lights from a light grid, dynamic lights, fog.
-uniform vec3 uCam, uAmb, uLc, uRm; // uRm: rim light colour (instances)
+uniform vec3 uCam, uLc, uRm, uSky; // uRm: rim light colour (instances), uSky: glow of the megashaft
 uniform vec4 uFog;
 uniform float uT;
 uniform sampler2DArray uA, uNm;
@@ -43,11 +43,13 @@ void main() {
   vec3 G = normalize(vN);
   vec3 q = abs(vQ);
   vec2 uv = q.y > q.x && q.y > q.z ? vO.xz : q.x > q.z ? vO.zy : vO.xy;
-  float m = floor(vC.a + .5);
+  // material + 32: upper wall of an open-sky cell (mesh.js); its ao value is 1 at the bottom of the band, 0 at the top
+  float m = floor(vC.a + .5), sk = step(31., m), ao = mix(vE.z, 1., sk);
+  m -= sk * 32.;
   if (m == 14. || m == 25.) uv += sin(uv.yx * 9. + uT * .7) * .03;
   vec4 a = texture(uA, vec3(uv, m)), n = texture(uNm, vec3(uv, m));
   // large-scale variation in world space against visible tiling, grime where the ambient occlusion is low
-  float mv = vn(uv * .31) * .65 + vn(uv * 1.7) * .35, ao = vE.z, gr = smoothstep(.8, .3, ao + mv * .5 - .25);
+  float mv = vn(uv * .31) * .65 + vn(uv * 1.7) * .35, gr = smoothstep(.8, .3, ao + mv * .5 - .25);
   vec3 alb = a.rgb * a.rgb * vC.rgb * (.72 + .56 * mv) * (1. - gr * vec3(.25, .32, .4));
   // tangent frame from derivatives
   vec3 d1 = dFdx(vP), d2 = dFdy(vP);
@@ -62,8 +64,8 @@ void main() {
   gls = exp2(9. * (1. - ro) + 1.);
   F0 = mix(vec3(.04), alb, mt);
   dif = alb * (1. - mt * .85);
-  // ambient: hemisphere + a fake reflection for metals
-  vec3 c = uAmb * ao * (dif * (.55 + .45 * N.y) + F0 * (.6 + .5 * reflect(-V, N).y) * (1.2 - ro));
+  // ambient (from the fog colour): hemisphere + a fake reflection for metals
+  vec3 c = (uFog.rgb * .6 + .03) * ao * (dif * (.55 + .45 * N.y) + F0 * (.6 + .5 * reflect(-V, N).y) * (1.2 - ro));
   // static lights of this cell
   float dao = .5 + .5 * ao;
   ivec2 cell = clamp(ivec2(floor(vP.xz + G.xz * .1)), ivec2(0), ivec2(95));
@@ -86,14 +88,17 @@ void main() {
   // dynamic lights, no shadow
   for (int i = 0; i < 8; i++) if (uDL[i].w > 0.) c += uDC[i] * lit(uDL[i].xyz - vP, uDL[i].w) * dao;
   // emission; lava, signs and screens pulse slowly; glow at the front of the grow-in wave
-  c += (m == 8. ? uLc * .45 : m == 11. ? uLc * .7 : alb * 5.) * n.b * vE.x * (m == 25. || m == 27. || m == 18. ? .75 + .25 * sin(uT * 2. + dot(vP, vec3(1.3, .4, .9))) : 1.)
-    + vC.rgb * vE.w;
-  // rising geometry: thin glowing lines of the cell grid in the accent colour
+  c += (m == 8. || m == 11. ? uLc * .45 : alb * 5.) * n.b * vE.x * (m == 25. || m == 27. || m == 18. ? .75 + .25 * sin(uT * 2. + dot(vP, vec3(1.3, .4, .9))) : 1.)
+    + vC.rgb * vE.w
+    // upper walls under the open sky: rows of small deck lights every 3.3 m
+    + uLc * sk * step(.96, fract(uv.y * .6)) * step(.75, fract(uv.x * 2.)) * .5;
+  // rising geometry: thin glowing lines of the cell grid in the accent colour, only near the wave front
   vec2 gq = abs(fract(uv * 2.) - .5);
-  c += uRm * 20. * (1. - vG) * smoothstep(.5 - min(fwidth(uv.x + uv.y) * 3., .06), .5, max(gq.x, gq.y));
+  c += uRm * 16. * vG * (1. - vG) * smoothstep(.5 - min(fwidth(uv.x + uv.y) * 3., .06), .5, max(gq.x, gq.y));
 #ifdef I
   c += uRm * pow(1. - max(dot(N, V), 0.), 4.) * 2.;
 #endif
-  c = mix(uFog.rgb, c, exp(-length(uCam - vP) * uFog.a));
+  // fog; upper walls under the open sky fade into the haze of the shaft with height (dark: the opening above glows)
+  c = mix(mix(uFog.rgb, hz(0., uFog.rgb, uSky), sk), c, exp(-length(uCam - vP) * uFog.a) * (1. - sk * .8 * smoothstep(0., 1., 1. - vE.z)));
   o = vec4(c, 1);
 }

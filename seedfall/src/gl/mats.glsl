@@ -72,7 +72,7 @@ void M(vec2 u) {
     q = k > 0. ? min(p, vec2(.5, .25) - p) : min(p - vec2(0, .25), vec2(.5, 1) - p); d = min(q.x, q.y) - .0015;
     a = box(p - vec2(.25, .62), vec2(.17, .3)); b = S(.004, .0, abs(fract(p.y * 50.) - .5) * .02) * step(box(p - vec2(.25, .125), vec2(.2, .07)), 0.) * k;
     l = dm(length(q - .018) * 220.);
-    pnt(mix(vec3(.42, .47, .53) * (.95 + .1 * h1(floor(u.xx * 2.))), vec3(.06, .075, .1), k), wr(d, .008, -.12) + l * .5);
+    pnt(mix(vec3(.3, .34, .39) * (.95 + .1 * h1(floor(u.xx * 2.))), vec3(.06, .075, .1), k), wr(d, .008, -.12) + l * .5);
     c = mix(c, vec3(.5, .18, .03), step(box(p - vec2(.1, .9), vec2(.04, .015)), 0.) * step(.6, h1(floor(u.xx * 2.) + 3.)) * (1. - k));
     c *= (.6 + .4 * bv(d, .002)) * (1. - b * .8) * (1. - S(.002, .0, abs(a)) * .3);
     h += bv(d, .005) * .004 + S(.001, -.002, a) * .0015 * (1. - k) - b * .002 + l * .002;
@@ -136,11 +136,11 @@ void M(vec2 u) {
       l = min(l, min(min(sg(f, vec2(.08, a), vec2(b, a)), sg(f, vec2(b, a), p)), min(abs(length(f - p) - .02), abs(length(f - vec2(.08, a)) - .015))));
     }
     a = S(.006, .003, l); b = S(.009, .005, length(vec2(fract(f.x * 25.) - .5, f.y * 25. - 22.) / 25.)) * step(.76, f.x) * step(f.x, .88) * step(.5, k);
-    e = max(a * .7, b); c = mix(vec3(.022, .026, .034) * (.85 + .3 * k) * (.6 + .4 * bv(d, .002)), vec3(.3, .5, .6), e);
+    e = max(a * .35, b * .8); c = mix(vec3(.022, .026, .034) * (.85 + .3 * k) * (.6 + .4 * bv(d, .002)), vec3(.3, .5, .6), e);
     h = bv(d, .005) * .004 - S(.0015, .0, abs(box(f - .5, vec2(.42)))) * .001 - e * .0006; r = .35 + (g - .5) * .06; mt = .6 - e * .6;
     break;
   case 12: // ROBOT: light grey machined armour plates (takes the tint): seams, chamfered insets, bolt pairs, worn edges
-    t = til(u, vec2(8, 6), .5); f = t.zw - .5; d = t.x - .0015; a = box(f, vec2(.3));
+    t = til(u, vec2(8, 6), 0.); f = t.zw - .5; d = t.x - .0015; a = box(f, vec2(.3));
     l = dm(length(vec2(abs(f.x) - .36, f.y + .34) * vec2(.125, .167)) * 300.);
     pnt(vec3(.42) * (.92 + .16 * t.y), wr(d, .006, -.05) + l * .3); r -= .12 - vn(u * vec2(2, 160), vec2(2, 160)) * .08;
     c *= (.4 + .6 * bv(d, .002)) * (1. - S(.03, .0, abs(a)) * .25);
@@ -171,7 +171,7 @@ void M(vec2 u) {
     t = til(u, vec2(2), 0.); d = t.x - .001; k = cos(u.x * 100.531);
     l = dm(length(vec2((fract(u.x * 16.) - .5) / 16., min(t.w, 1. - t.w) * .5 - .015)) * 180.);
     pnt(vec3(.05, .1, .09) * (.9 + .2 * t.y), 0.);
-    a = S(.5, .56, n + .3 * (1. - bv(d, .05)) + .2 * (1. - t.w) + l * .4 + (m - .5) * .4 - .3);
+    a = S(.5, .55, fb(u, 2.) + .25 * (1. - bv(d, .05)) + .15 * (1. - t.w) + l * .4 + (m - .5) * .12 - .1);
     c = mix(c, vec3(.17, .065, .025) * (.7 + .6 * m) * (.8 + .3 * g), a) * (.6 + .4 * bv(d, .002));
     h = bv(d, .004) * .003 + k * .003 + l * .0025 + a * (.0006 + m * .001); r = mix(r, .9, a); mt = 0.;
     break;
@@ -216,13 +216,13 @@ void M(vec2 u) {
     p.x = u.x * 5. + (fb(u, 2.) - .5) * 1.5; a = floor(p.x); f.x = fract(p.x) - .5;
     b = (.25 + .2 * vn(vec2(a, u.y * 4.), vec2(5, 4))); q.y = fract(u.x * 11. + (fb(u + .5, 3.) - .5) * 3.) - .5;
     k = max(dm(f.x / b), dm(q.y / .3) * .6 - .1);
-    l = (1. - S(.0, .12, k)) * S(.55, .7, fb(u, 4.));
-    c = mix(mix(vec3(.015, .012, .01), vec3(.08, .045, .04) * (.5 + .7 * k) * (.8 + .4 * n), S(.0, .3, k)), vec3(.55, .9, .15), l);
-    e = l * .35; h = k * .016 + m * .002 - l * .0006; r = .5 - .3 * S(.7, 1., k) - .2 * (1. - S(.0, .2, k));
+    l = (1. - S(.0, .12, k)) * S(.66, .78, fb(u, 4.));
+    c = mix(mix(vec3(.01, .012, .008), vec3(.045, .042, .03) * (.5 + .7 * k) * (.8 + .4 * n), S(.0, .3, k)), vec3(.45, .9, .2), l);
+    e = l * .12; h = k * .016 + m * .002 - l * .0006; r = .5 - .3 * S(.7, 1., k) - .2 * (1. - S(.0, .2, k));
     break;
   case 24: // FROST: frosted steel panels; faceted ice crystals grow out of the seams
     t = til(u, vec2(2), 0.); d = t.x - .0015; v = vor(u, 30.); a = fb(u, 8.);
-    k = S(-.001, .001, .07 * S(.45, .8, fb(u, 5.)) * S(.35, .7, n) - d);
+    k = S(-.001, .001, .09 * S(.5, .8, fb(u + t.y * 7.3, 6.)) * step(.5, t.y) - d);
     c = mix(vec3(.3, .34, .4) * (.9 + .2 * t.y) * (.6 + .4 * bv(d, .002)), vec3(.75, .85, .95) * (.8 + .3 * v.z) * (1. + S(.05, .0, v.y) * .3), k);
     h = bv(d, .004) * .003 + k * (.003 + v.z * .001); r = mix(.5 + S(.4, .7, a) * .1, .2 + .3 * v.z, k); mt = .4 * (1. - k);
     break;

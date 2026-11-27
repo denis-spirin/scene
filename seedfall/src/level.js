@@ -21,14 +21,14 @@ export const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
 const ST = [1, W, -1, -W];             // index step for each direction
 
 // Themes (one for each sector): wall materials w, floor f, ceiling c, corridor wall cw / floor cf, trim t, structure accent x
-// (panels, pillars, tanks), pipes p, trench glow g, light l, accent light l2, fog, ambient amb, sky glow,
-// room mix a: weights of [plain, pillared hall, atrium, sunken arena, catwalk over pit or sludge]
+// (panels, pillars, tanks), pipes p, trench glow g, light l, accent light l2, fog (the ambient light follows it), sky glow,
+// room mix a: weights of [plain, pillared hall, atrium, sunken arena, catwalk over pit or sludge], exposure ex
 export const THEMES = [
-  [[BRICK, CONC, RUST], [PLATE, TILE], CEIL, CONC, PLATE, TRIM, RUST, RUST, LAMP, [1, .62, .3], [.25, .6, 1], [.035, .022, .015], [.05, .042, .04], [1, .5, .2], 'FOUNDRY', [3, 4, 1, 2, 3]],
-  [[PANEL, FROST, TECH], [HEX, TILE], CEIL, PANEL, GRATE, TRIM, FROST, PLATE, LAMP, [.6, .85, 1], [1, .5, .2], [.012, .022, .035], [.035, .045, .06], [.4, .7, 1], 'CRYO STACKS', [4, 1, 4, 3, 1]],
-  [[STONE, BRICK, ORGANIC], [STONE, GRATE], STONE, STONE, STONE, RUST, ORGANIC, ORGANIC, SLUDGE, [.55, 1, .5], [1, .3, .8], [.012, .028, .014], [.035, .05, .035], [.3, 1, .4], 'OVERGROWTH', [6, 1, 1, 1, 3]],
-  [[GREEBLE, TECH, GREEBLE], [GRATE, PLATE], GREEBLE, GREEBLE, GRATE, TRIM, GREEBLE, CABLE, LAVA, [1, .28, .18], [.2, .85, 1], [.03, .004, .006], [.05, .02, .022], [1, .15, .1], 'THE CORE', [2, 3, 1, 3, 3]],
-].map(([w, f, c, cw, cf, t, x, p, g, l, l2, fog, amb, sky, name, a]) => ({ w, f, c, cw, cf, t, x, p, g, l, l2, fog, amb, sky, name, a }));
+  [[BRICK, CONC, RUST], [PLATE, TILE], CEIL, CONC, PLATE, TRIM, RUST, RUST, LAMP, [1, .62, .3], [.25, .6, 1], [.035, .022, .015], [1, .5, .2], 'FOUNDRY', [3, 4, 1, 2, 3], 1],
+  [[PANEL, FROST, TECH], [HEX, TILE], CEIL, PANEL, GRATE, TRIM, FROST, PLATE, LAMP, [.6, .85, 1], [1, .5, .2], [.012, .022, .035], [.4, .7, 1], 'CRYO STACKS', [4, 1, 4, 3, 1], .8],
+  [[STONE, BRICK, ORGANIC], [STONE, GRATE], STONE, STONE, STONE, RUST, ORGANIC, ORGANIC, SLUDGE, [.8, 1, .62], [.75, .4, 1], [.012, .026, .016], [.5, .85, .55], 'OVERGROWTH', [6, 1, 1, 1, 3], 1],
+  [[GREEBLE, TECH, GREEBLE], [GRATE, PLATE], GREEBLE, GREEBLE, GRATE, TRIM, GREEBLE, CABLE, LAVA, [1, .28, .18], [.2, .85, 1], [.04, .006, .008], [1, .15, .1], 'THE CORE', [2, 3, 1, 3, 3], 1.15],
+].map((v) => Object.fromEntries('w f c cw cf t x p g l l2 fog sky name a ex'.split(' ').map((k, i) => [k, v[i]])));
 
 // Dynamic level data
 // boss: 0 or the enemy type of the boss. obj: 0 key, 1 power cells, 2 hives, 3 boss. pads: jump pads. haz: hazards.
@@ -94,7 +94,7 @@ function build(R, floor) {
   const blk = new Uint8Array(N), rooms = [], doors = L.doors = [], lights = L.lights = [], sp = L.sp = [], pads = L.pads = [], haz = L.haz = [], dec = L.dec = [], las = [];
   const S = boss ? 64 : min(94, 56 + floor * 4);
   const at = (i) => ({ x: i % W + .5, y: F[i], z: (i / W | 0) + .5 }), dc = (o, i) => hypot(o.x - i % W - .5, o.z - (i / W | 0) - .5), cell = (o) => (o.z | 0) * W + (o.x | 0), ctr = (r) => cell({ x: r.cx, z: r.cz });
-  // light: fixture fx (mesh), wall side d, c2 accent colour, priority p (the lowest go first when there are more than 63)
+  // light: fixture fx (mesh; 2 = none), wall side d, c2 accent colour, priority p (the lowest go first when there are more than 63)
   const lamp = (x, y, z, r, k, fx, d, c2, p) => lights[lights.push({ x, y, z, r, k, fx, d, c2, p }) - 1];
   const rect = (x0, z0, x1, z1, f) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) f(z * W + x, x, z); };
 
@@ -300,7 +300,7 @@ function build(R, floor) {
       // a 0.6 m hazard lip along the walkways: no step and no blast gets over it, a jump can
       each(r, (i) => { if (!wk[i]) { let n = 0; rect(-1, -1, 2, 2, (j) => n |= wk[i + j]); if (n) { F[i] += .6; FM[i] = HAZ; } else { pc.push(i); if (sl) { F[i] -= .7; FM[i] = SLUDGE; FL[i] |= 2; } else { F[i] -= 30; FL[i] |= 32; } } } });
       const o = at(pk(pc));
-      lamp(o.x, r.y - (sl ? .3 : 5), o.z, 12, 1.4, 0, 0, !sl, 1).nofix = 1;
+      lamp(o.x, r.y - (sl ? .3 : 5), o.z, 12, 1.4, 2, 0, !sl, 1);
     }
     if (a > 4) {                                          // boss arenas, open sky over the centre
       each(r, (i, x, z) => { if (hypot(x + .5 - r.cx, z + .5 - r.cz) < 5) { C[i] = r.y + 60; FL[i] |= 64; } });
@@ -353,7 +353,7 @@ function build(R, floor) {
     });
     if (!ok || !win.length) continue;
     rect(x0, z0, x0 + w, z0 + h, (i) => { F[i] = lo - 30; C[i] = lo + 60; FL[i] = 96; WM[i] = th.w[0]; });
-    lamp(x0 + w / 2, lo - 3, z0 + h / 2, 12, 1.3, 0, 0, 1, 1).nofix = 1;
+    lamp(x0 + w / 2, lo - 3, z0 + h / 2, 12, 1.3, 2, 0, 1, 1);
     for (const [j, k] of win) if (R() < .6) { F[j] = F[k] + 1.3; C[j] = F[j] + 1.1; FM[j] = CM[j] = SM[j] = TRIM; WM[j] = WM[k]; vista++; }
   }
 
@@ -451,9 +451,11 @@ function build(R, floor) {
       const c = !j, l = lamp(o.x, tall ? o.y + 4.8 : C[cell(o)] - .45, o.z, 7 + min(r.ch, 7), k, tall * 4, 0, r.k == 2 || r.k == 3 || r.k % 4 == 1 && j % 2, 3);
       l.f = R() < .08 && rf(1, 9); l.sh = c && tall && shafts++ < 3; l.fan = c && (r.sky || r.a > 4) && fans++ < 2;
     });
+    // daylight from the shaft above open-sky rooms: a wide light shaft in the sky colour
+    if (r.sky || r.a > 4) lamp(r.cx, r.y + 8.5, r.cz, 16, 1.4, 2, 0, 2, 4).sh = 3;
   }
   lights.sort((a, b) => b.p - a.p).splice(63);
-  for (const l of lights) l.col = (l.c2 ? th.l2 : th.l).map((c) => c * l.k * (.9 + R() * .2));
+  for (const l of lights) l.col = [th.l, th.l2, th.sky][l.c2 | 0].map((c) => c * l.k * (.9 + R() * .2));
 
   // start: look through the first door
   L.sy = F[s0]; L.syaw = atan2(r0.dr[0].x - L.sx, L.sz - r0.dr[0].z);

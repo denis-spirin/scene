@@ -19,11 +19,11 @@ import KF from './gl/sky.frag.glsl';
 
 const TS = 512, SS = 192, ML = 64, MI = 3072, MP = 4096, IS = 24, T2A = gl.TEXTURE_2D_ARRAY, T2 = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER;
 // Texture units are fixed: 0 albedo, 1 normal, 2 shadow atlas, 3 light grid, 4 light data, 5 scene depth, 6 scene colour,
-// 7 bloom, 8 raw AO, 9 blurred AO, 10 bloom pass source, 11 scratch for uploads
+// 7 bloom, 8 raw AO, 9 blurred AO, 10 bloom pass source, 11 scratch for uploads, 12 average scene brightness (auto exposure)
 const pL = prog(VS, NZ + FS), pI = prog(VS, NZ + FS, '#define I\n'), pS = prog(SV, SF), pB = prog(PV, BF), pF = prog(PV, FF), pP = prog(AV, NZ + AF);
 const pO = prog(PV, NZ + OF), pO2 = prog(PV, NZ + OF, '#define B\n'), pK = prog(PV, NZ + KF);
 for (const p of [pL, pI]) uni(p, { uA: 0, uNm: 1, uSh: 2, uLG: 3, uLD: 4 });
-uni(pP, { uD: 5 }); uni(pO, { uD: 5, uS: 6 }); uni(pO2, { uD: 5, uH: 8 }); uni(pB, { uS: 10 }); uni(pF, { uS: 6, uB: 7, uH: 9 });
+uni(pP, { uD: 5 }); uni(pO, { uD: 5, uS: 6 }); uni(pO2, { uD: 5, uH: 8 }); uni(pB, { uS: 10 }); uni(pF, { uS: 6, uB: 7, uH: 9, uE: 12 });
 const fbo = gl.createFramebuffer();
 gl.depthFunc(gl.LEQUAL);
 const emptyVao = gl.createVertexArray();
@@ -32,7 +32,7 @@ const buf = (d, u = gl.DYNAMIC_DRAW, t = gl.ARRAY_BUFFER) => { const b = gl.crea
 const attr = (i, n, st, o, d = 0) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, st, o); gl.vertexAttribDivisor(i, d); };
 let lvN = 0;
 const ld = new Float32Array(ML * 8);
-let ms, sc, hA, hB, bl = [], rw = 0, rh = 0, gr;
+let ms, sc, hA, hB, bl = [], rw = 0, rh = 0, gr, lt = 0;
 const prims = [];
 // instance data: [pass][prim]
 const idata = [0, 1].map(() => [0, 1, 2, 3].map(() => ({ d: new Float32Array(IS * MI), n: 0 })));
@@ -203,6 +203,8 @@ function target(w, h, depth) {
   if (depth) { d = tex(11); gl.texStorage2D(T2, 1, gl.DEPTH_COMPONENT24, w, h); tpar(T2); gl.framebufferTexture2D(FB, gl.DEPTH_ATTACHMENT, T2, d, 0); }
   return { t, f, w, h, d };
 }
+// 1 x 1 target: average scene brightness, adapted over time (auto exposure)
+const ae = target(1, 1); bind(12, ae.t);
 function resize() {
   rw = cv.width; rh = cv.height;
   if (ms) { gl.deleteFramebuffer(ms.f); ms.r.map((r) => gl.deleteRenderbuffer(r)); for (const o of [sc, hA, hB, ...bl]) { gl.deleteTexture(o.t); gl.deleteTexture(o.d); gl.deleteFramebuffer(o.f); } }
@@ -249,8 +251,8 @@ export function render(t) {
     const f = (l.f && Math.abs(Math.sin(Math.floor(t * 11) * 12.9898 + l.f) * 43758.5) % 1 < .32 ? .5 : 5) * (1 - al * (.8 - .6 * Math.max(Math.sin(t * 4 + k * 1.7), 0)));
     const c = red(l.col, f);
     ld.set([...c, l.fan | 0], (ML + k) * 4);
-    // volumetric shaft from the light down to the floor
-    if (l.sh) part(l.x, l.y - .15, l.z, .3, c[0] * .012, c[1] * .012, c[2] * .012, 0, l.x, F[(l.z | 0) * W + (l.x | 0)], l.z, 6);
+    // volumetric shaft from the light down to the floor (sh: width)
+    if (l.sh) part(l.x, l.y - .15, l.z, .3 * l.sh, c[0] * .012, c[1] * .012, c[2] * .012, 0, l.x, F[(l.z | 0) * W + (l.x | 0)], l.z, 6);
   });
   gl.activeTexture(gl.TEXTURE4); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
   dls.length = 0;
@@ -259,13 +261,13 @@ export function render(t) {
   gl.clearColor(...th.fog, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
   const MU = {
-    uVP: VP, uCam: E, uAmb: th.amb, uFog: [...th.fog, .028], uLc: red(th.l, 5 - al * 3), uT: t, uDL: DL, uDC: DC,
+    uVP: VP, uCam: E, uSky: th.sky, uFog: [...th.fog, .028], uLc: red(th.l, 5 - al * 3), uT: t, uDL: DL, uDC: DC,
     uGw: [L.sx, L.sz, cam.gt < 1.7 ? 2 + cam.gt * cam.gt * 50 : 1e4], uRm: th.l2.map((v) => v * .2),
   };
   uni(pL, MU); gl.bindVertexArray(lvVao); gl.drawArrays(gl.TRIANGLES, 0, lvN);
   uni(pI, MU); drawInst(0);
   // sky: only where nothing was drawn (depth test at the far plane)
-  gl.depthMask(false); uni(pK, { uCam: E, uRx: [V[0] * tx, V[4] * tx, V[8] * tx], uRy: [V[1] * ty, V[5] * ty, V[9] * ty], uRz: [-V[2], -V[6], -V[10]], uT: t, uSky: th.sky || th.l, uFog: th.fog }); full(); gl.depthMask(true);
+  gl.depthMask(false); uni(pK, { uCam: E, uRx: [V[0] * tx, V[4] * tx, V[8] * tx], uRy: [V[1] * ty, V[5] * ty, V[9] * ty], uRz: [-V[2], -V[6], -V[10]], uT: t, uSky: th.sky, uFog: th.fog }); full(); gl.depthMask(true);
   // view model: own projection, in front of everything
   // The head lamp (slot 0) must not light the weapon: replace it with a key light above and left of the camera.
   DL.set([cam.x + V[1] * .5 - V[0] * .4 + V[2] * .2, cam.y + V[5] * .5 - V[4] * .4 + V[6] * .2, cam.z + V[9] * .5 - V[8] * .4 + V[10] * .2, 3]); DC.set([.5, .46, .42]);
@@ -302,10 +304,13 @@ export function render(t) {
   for (let i = 1; i < 5; i++) pass(bl[i - 1], bl[i], 1);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   for (let i = 4; i > 0; i--) pass(bl[i], bl[i - 1], 2);
+  // auto exposure: blend this frame's average brightness into the 1 x 1 target (adapts in about 0.7 s)
+  gl.blendColor(0, 0, 0, 1 - Math.exp((lt - (lt = t)) * 1.5)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+  pass(sc, ae, 3);
   gl.disable(gl.BLEND);
   // composite. Grade: shadows towards the accent colour, highlights towards the light colour.
   const tn = (c, k) => { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map((v) => 1 + (v / l - 1) * k); };
   gl.bindFramebuffer(FB, null); gl.viewport(0, 0, rw, rh);
-  uni(pF, { uGs: tn(th.l2, .2), uGh: tn(th.l, .12), uW: [cam.warp, cam.hurt], uFl: cam.flash, uX: [t % 100, cam.exp, cam.bloom] });
+  uni(pF, { uGs: tn(th.l2, .2), uGh: tn(th.l, .12), uW: [cam.warp, cam.hurt], uFl: cam.flash, uX: [t % 100, cam.exp * th.ex, cam.bloom] });
   full();
 }

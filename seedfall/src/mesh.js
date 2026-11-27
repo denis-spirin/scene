@@ -53,6 +53,14 @@ function wall(x, z, d, y0, y1, m, i) {
   // concave corners are darker
   const la = d % 2 ? at(x - 1, z) : at(x, z - 1), lb = d % 2 ? at(x + 1, z) : at(x, z + 1);
   const ca = !open(la) || F[la] > y0 + .3 ? .6 : 1, cb = !open(lb) || F[lb] > y0 + .3 ? .6 : 1;
+  // open sky: from 7 m above the room (light wells: from 7 m below the windows) the wall is plain structure that fades
+  // into the haze over 14 m and ends there (material + 32, ao = 1 - height in the band / 14 m); the megashaft backdrop is above it
+  const s = FL[i] & 64 ? C[i] - (RM[i] > 254 ? 67 : 53) : 99;
+  if (y1 > s) {
+    const a = Math.max(y0, s), b = Math.min(y1, s + 14), A = 1 - (a - s) / 14, B = 1 - (b - s) / 14;
+    quad([ax, a, az], [bx, a, bz], [bx, b, bz], [ax, b, az], nx, 0, nz, L.th.c + 32, A, A, B, B);
+    if ((y1 = a) - y0 < .01) return;
+  }
   const bot = Math.abs(y0 - ef(i, d)) < .01 ? .5 : 1, top = Math.abs(y1 - C[i]) < .01 ? .65 : 1;
   const band = (p, q, o0, o1) => quad([ax, p, az], [bx, p, bz], [bx, q, bz], [ax, q, az], nx, 0, nz, m, o0 * ca, o0 * cb, o1 * cb, o1 * ca);
   if (y1 - y0 <= 1.5) band(y0, y1, bot, top);
@@ -107,7 +115,7 @@ export function buildMesh() {
   for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
     const i = z * W + x;
     if (!open(i)) continue;
-    const f = F[i], c = C[i], rr = RR[i], sky = FL[i] & 64, top = sky ? f + 12 : c;
+    const f = F[i], c = C[i], rr = RR[i], sky = FL[i] & 64, top = sky ? c - 53 : c;
     // ambient occlusion level for one corner
     const occ = (j, up) => j < 0 || (up ? !open(j) || C[j] < c - .3 : F[j] > f + rr + .3) ? 1 : 0;
     const ao = (cx, cz, up) => {
@@ -213,8 +221,8 @@ export function buildMesh() {
     }
   }
 
-  // light fixtures: 0 ceiling panel, 1 wall cage lamp, 3 strip, 4 hanging lamp (from the sky too)
-  for (const l of L.lights) if (!l.nofix) {
+  // light fixtures: 0 ceiling panel, 1 wall cage lamp, 2 none, 3 strip, 4 hanging lamp (from the sky too)
+  for (const l of L.lights) {
     const c = C[(l.z | 0) * W + (l.x | 0)], fx = l.fx | 0, x = l.x, y = l.y, z = l.z;
     if (fx == 0) box(x - .45, c - .12, z - .45, x + .45, c, z + .45, [TRIM, TRIM, TRIM, LAMP, TRIM, TRIM], 1, 4);
     if (fx == 1) {
