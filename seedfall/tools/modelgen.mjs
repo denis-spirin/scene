@@ -1,6 +1,6 @@
 // encodes /*@name k=.01 rows */'...' blocks in models.js. row: pr pal m x y z rx ry rz sx sy sz (ints; rot in PI/32)
 import fs from 'node:fs';
-const f = '/home/myadmin/crossover/scene/.work/models/src/models.js';
+const f = new URL('../src/models.js', import.meta.url);
 let s = fs.readFileSync(f, 'utf8'), bad = 0;
 const ch = (v, what) => { if (v < 0 || v > 85 || v !== Math.round(v)) { console.log('range', what, v); bad = 1; v = Math.max(0, Math.min(85, Math.round(v))); } let c = v + 40; if (c >= 92) c++; return String.fromCharCode(c); };
 s = s.replace(/\/\*@(\w+)\n([\s\S]*?)\*\/ *'[^']*'/g, (all, name, body) => {

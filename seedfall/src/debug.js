@@ -10,6 +10,8 @@ import * as MD from './models.js';
 import * as PR from './props.js';
 import { m4, trs } from './math.js';
 
+const EC = [[1, .5, .14], [.25, .5, 1], [1, .82, .15], [.9, .14, .1], [.5, .5, .6], [1, .3, .1], [.3, .8, 1], [.8, .2, .9], [.6, .7, .3], [.3, .3, .35], [.5, .9, .3], [.5, .7, 1], [.4, .9, .4], [1, .2, .2], [.4, .6, 1]];
+
 export function debugInit(api) {
   const { G, pl, IN } = GM;
   let fr = 0, view = 0, bot = 0, bt = 0;
@@ -124,7 +126,8 @@ export function debugInit(api) {
     },
     // Model viewer. kind: 'e' enemy, 'w' weapon, 'p' pickup, 'o' other prop. st: state overrides, st.yaw: view angle,
     // st.d: distance, st.anim: 1 = animate with time
-    show: (kind, type, st = {}) => { D.swatch(-1); D.tp(8, 1.5, kind == 'e' ? 13 : 9); view = { kind, type, st }; },
+    // st.v: list of overrides, one copy of the model for each, side by side (pose sheet); st.sp: spacing; st.m: backdrop material
+    show: (kind, type, st = {}) => { if (kind == 'e') D.swatch(st.m ?? 2, 1); else D.swatch(-1); D.tp(8, 1.5, kind == 'e' ? 13 : 9); view = { kind, type, st }; },
     draw: (t) => {
       fr++;
       if (D.fx) D.fx(t);
@@ -132,17 +135,20 @@ export function debugInit(api) {
       const s = view.st || {}, c = R.cam, d = s.d || 2.6;
       R.light(c.x + 1, c.y + .5, c.z, 9, .5, .47, .42);
       if (view.kind == 'e') {
-        const hy = AI.ET[view.type][3] * .55;
-        c.y = hy + .3; c.pitch = -.1;
-        trs(M, MD.ID, c.x, s.fly ? 1 : 0, c.z - d * (.5 + AI.ET[view.type][3] * .55), 0, s.yaw ?? .5, 0);
-        MD.enemy(view.type, M, Object.assign({ t, w: s.anim ? t * 6 : 0, a: s.anim ? Math.max(0, 1 - t % 1.5) : 0, h: 0, s: .3, c: [.75, .8, .85] }, s));
+        const T = AI.ET[view.type], hy = T[3] * .55, v = s.v || [{}], n = v.length, sp = s.sp || T[2] * 2.4 + .8, dz = Math.max(d * (.5 + hy), n * sp * .45);
+        c.y = s.cy ?? hy + .3; c.pitch = s.pitch ?? -.1;
+        v.forEach((o, i) => {
+          const q = Object.assign({}, s, o);
+          trs(M, MD.ID, c.x + (i - (n - 1) / 2) * sp, q.fly ? 1 : 0, c.z - dz, 0, q.yaw ?? .5, 0);
+          MD.enemy(view.type, M, Object.assign({ t, w: q.anim ? t * 6 : 0, a: q.anim ? Math.max(0, 1 - t % 1.5) : 0, h: 0, s: .3, c: EC[view.type] }, q));
+        });
       } else if (view.kind == 'w') {
         trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);
-        PR.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), t);
+        PR.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), t, s.o);
       } else if (view.kind == 'p' || view.kind == 'o') {
         c.y = 1; c.pitch = -.2;
         trs(M, MD.ID, c.x, 0, c.z - (s.d || 1.8), 0, s.yaw ?? .5, 0);
-        if (view.kind == 'p') PR.pickup(view.type, M, s.anim ? t : s.t || 0); else PR.prop(view.type, M, s.anim ? t : s.t || 0, s);
+        if (view.kind == 'p') PR.pickup(view.type, M, s.anim ? t : s.t || 0, s.n); else PR.prop(view.type, M, s.anim ? t : s.t || 0, s);
       }
     },
   };

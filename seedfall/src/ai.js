@@ -39,7 +39,7 @@ const FLY = (tp) => tp == 2 || tp == 11;
 const PH = { 4: [.75, .5, .25], 11: [.5], 12: [.5], 13: [.66, .33] };   // boss phase thresholds (hp fraction)
 const NAME = { 4: 'OVERSEER', 11: 'WARDEN', 12: 'MATRIARCH', 13: 'THE CORE' };
 const ADDS = [[0, 0, 0, 1], [2, 2, 1, 6], [5, 5, 9, 7, 1]];         // waves of THE CORE by phase
-const ECOL = 'f82 48f fd2 e21 889 f52 5cf c3e ab5 556 8e5 8bf 6e6 f33 69f';   // body tint of each type (hex digits r g b)
+const ECOL = 'f82 48f fd2 e21 889 f52 5cf c3e ab5 556 8e5 8bf da5 f33 69f';   // body tint of each type (hex digits r g b)
 const FIRE = [1, .42, .08], ACID = [.35, 1, .12];
 let waves = [];   // shock rings { x, y, z, r, v, m (max radius), d, h (hit done) }
 let e, T, d, dx, dz, mx, mz, sp, face, dt, hzT = 0, lv;
@@ -279,7 +279,7 @@ const BH = [
   // 13 THE CORE: rotating laser arms (2, then 4); armour opens (1.2 s telegraph) for a volley and 4 s of full damage; waves
   () => {
     if (!e.wu) e.k = +(e.m == 7);
-    e.aa += dt * (.45 + e.ph * .12) * (e.ph & 1 ? -1 : 1);
+    e.aa += dt * (.45 + e.ph * .12) * (e.ph & 1 ? -1 : 1); e.w = e.aa;
     e.arms = [];
     for (let q = 0; q < (e.ph ? 4 : 2); q++) {
       const k = q & e.ph > 0, a = e.aa + q * PI / (e.ph ? 2 : 1), y = e.y + (k ? 1.35 : .5), ux = sin(a), uz = -cos(a), x = e.x + ux * e.r, z = e.z + uz * e.r, b = hitw(x, y, z, ux, 0, uz, k ? 6 : 16);
@@ -430,7 +430,7 @@ export function enemies(step) {
       const b = s && (!fly && FL[cell(e.x + mx * (r + .3), e.z + mz * (r + .3))] & 32 ? 3 : move(e, mx * s, mz * s, r, h));
       if (b && e.m == 2) { e.m = 3; e.mt = 1.5; shake(.4); snd(15, 1, .5); FX.burst(10, e.x + mx * r, e.y + 1, e.z + mz * r, 4, .5, .05, 3, 2, 1, 0, 10); }
       if (b == 3) { e.ut = .4 + rnd() * .4; e.sd = -e.sd; e.ux = -mz * e.sd; e.uz = mx * e.sd; }
-      e.w += s * (h < 1 ? 5 : 2.4);
+      e.w += s * (h < 1 ? 5 : 2.4) / e.sz;
       if (!fly) vert(e, dt, ft, h);   // static enemies: small foot (no standing on a pillar next to it)
     }
     // turn (the shieldbearer slowly)
