@@ -1,5 +1,6 @@
-// Renderer: procedural textures, baked cube shadow maps, light grid, instanced meshes, particles, bloom.
-import { gl, cv, prog, tpar } from './gl.js';
+// Renderer: procedural textures, baked cube shadow maps, light grid, instanced meshes, sky, particles,
+// half resolution AO + reflections, bloom, composite.
+import { gl, cv, prog, uni, tpar } from './gl.js';
 import { W, N, F, C, L, NMAT } from './level.js';
 import { m4, mul, persp, view } from './math.js';
 import VS from './gl/main.vert.glsl';
@@ -12,62 +13,70 @@ import FF from './gl/final.frag.glsl';
 import AV from './gl/part.vert.glsl';
 import AF from './gl/part.frag.glsl';
 import MF from './gl/mats.glsl';
+import NZ from './gl/noise.glsl';
+import OF from './gl/ao.frag.glsl';
+import KF from './gl/sky.frag.glsl';
 
 const TS = 512, SS = 192, ML = 64, MI = 3072, MP = 4096, IS = 24, T2A = gl.TEXTURE_2D_ARRAY, T2 = gl.TEXTURE_2D, FB = gl.FRAMEBUFFER;
-const pL = prog(VS, FS), pI = prog(VS, FS, '#define I\n'), pS = prog(SV, SF), pB = prog(PV, BF), pF = prog(PV, FF), pP = prog(AV, AF);
+// Texture units are fixed: 0 albedo, 1 normal, 2 shadow atlas, 3 light grid, 4 light data, 5 scene depth, 6 scene colour,
+// 7 bloom, 8 raw AO, 9 blurred AO, 10 bloom pass source, 11 scratch for uploads
+const pL = prog(VS, NZ + FS), pI = prog(VS, NZ + FS, '#define I\n'), pS = prog(SV, SF), pB = prog(PV, BF), pF = prog(PV, FF), pP = prog(AV, NZ + AF);
+const pO = prog(PV, NZ + OF), pO2 = prog(PV, NZ + OF, '#define B\n'), pK = prog(PV, NZ + KF);
+for (const p of [pL, pI]) uni(p, { uA: 0, uNm: 1, uSh: 2, uLG: 3, uLD: 4 });
+uni(pP, { uD: 5 }); uni(pO, { uD: 5, uS: 6 }); uni(pO2, { uD: 5, uH: 8 }); uni(pB, { uS: 10 }); uni(pF, { uS: 6, uB: 7, uH: 9 });
 const fbo = gl.createFramebuffer();
+gl.depthFunc(gl.LEQUAL);
 const emptyVao = gl.createVertexArray();
-let tA, tN, tSh, tLG, tLD, lvVao, lvBuf, lvN = 0;
-const ld = new Float32Array(ML * 8), AL = new Float32Array(32), AC = new Float32Array(24);
-let ms, sc, bl = [], rw = 0, rh = 0;
+// vertex attribute i: n floats at byte offset o, stride st; d = 1: one value for each instance
+const buf = (d, u = gl.DYNAMIC_DRAW, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; };
+const attr = (i, n, st, o, d = 0) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, st, o); gl.vertexAttribDivisor(i, d); };
+let lvN = 0;
+const ld = new Float32Array(ML * 8);
+let ms, sc, hA, hB, bl = [], rw = 0, rh = 0, gr;
 const prims = [];
 // instance data: [pass][prim]
 const idata = [0, 1].map(() => [0, 1, 2, 3].map(() => ({ d: new Float32Array(IS * MI), n: 0 })));
-const pdata = new Float32Array(12 * MP); let pn = 0, pbuf, pvao;
+const pdata = new Float32Array(12 * MP); let pn = 0;
 const dls = []; const DL = new Float32Array(32), DC = new Float32Array(24);
 const P = m4(), V = m4(), VP = m4(), VP2 = m4();
-export const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 1.25, flash: [0, 0, 0, 0], exp: 1.15, bloom: .65 };
+// roll: radians (> 0 turns the view clockwise). hurt, warp, alarm: 0..1. gt: seconds since the level was loaded (grow-in wave).
+export const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 1.25, flash: [0, 0, 0, 0], exp: 1.15, bloom: .65, hurt: 0, warp: 0, alarm: 0, gt: 99 };
+const bind = (u, t, k = T2) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(k, t); return t; };
+const tex = (u, k = T2) => bind(u, gl.createTexture(), k);
 
 // ---------- procedural textures
-{
-  const pG = prog(PV, MF);
-  const mk = () => { const t = gl.createTexture(); gl.bindTexture(T2A, t); gl.texStorage3D(T2A, 10, gl.RGBA8, TS, TS, NMAT); tpar(T2A, 1, 1, 1); return t; };
-  tA = mk(); tN = mk();
-  gl.bindFramebuffer(FB, fbo); gl.viewport(0, 0, TS, TS); gl.useProgram(pG.p); gl.bindVertexArray(emptyVao);
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-  for (let m = 0; m < NMAT; m++) {
-    gl.framebufferTextureLayer(FB, gl.COLOR_ATTACHMENT0, tA, 0, m);
-    gl.framebufferTextureLayer(FB, gl.COLOR_ATTACHMENT1, tN, 0, m);
-    gl.uniform1i(pG.uM, m); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-  gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT0, T2, null, 0); gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT1, T2, null, 0);
-  gl.drawBuffers([gl.NONE]);
-  for (const t of [tA, tN]) { gl.bindTexture(T2A, t); gl.generateMipmap(T2A); }
+const mk = (u) => { const t = tex(u, T2A); gl.texStorage3D(T2A, 10, gl.RGBA8, TS, TS, NMAT); tpar(T2A, 1, 1, 1); return t; };
+const tA = mk(0), tN = mk(1), pG = prog(PV, MF);
+gl.bindFramebuffer(FB, fbo); gl.viewport(0, 0, TS, TS); gl.bindVertexArray(emptyVao);
+gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+for (let m = 0; m < NMAT; m++) {
+  gl.framebufferTextureLayer(FB, gl.COLOR_ATTACHMENT0, tA, 0, m);
+  gl.framebufferTextureLayer(FB, gl.COLOR_ATTACHMENT1, tN, 0, m);
+  uni(pG, { uM: m }); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT0, T2, null, 0); gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT1, T2, null, 0);
+gl.drawBuffers([gl.NONE]);
+gl.generateMipmap(T2A); bind(0, tA, T2A); gl.generateMipmap(T2A);
 
 // ---------- shadow atlas, light textures
-tSh = gl.createTexture(); gl.bindTexture(T2A, tSh);
+const tSh = tex(2, T2A);
 gl.texStorage3D(T2A, 1, gl.DEPTH_COMPONENT16, SS * 3, SS * 2, ML); tpar(T2A, 1);
 gl.texParameteri(T2A, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(T2A, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-tLG = gl.createTexture(); gl.bindTexture(T2, tLG); tpar(T2);
-tLD = gl.createTexture(); gl.bindTexture(T2, tLD); tpar(T2);
+tex(3); tpar(T2); tex(4); tpar(T2);
 
 // ---------- primitive meshes: 0 bevel box, 1 sphere, 2 cylinder, 3 cone
 function mesh(p, ix) {
-  // make all triangles face away from the origin
+  // make all triangles face away from the origin (the meshes are convex around it)
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i] * 6, b = ix[i + 1] * 6, c = ix[i + 2] * 6;
     const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
-    if ((uy * vz - uz * vy) * (p[a] + p[b] + p[c]) + (uz * vx - ux * vz) * (p[a + 1] + p[b + 1] + p[c + 1]) + (ux * vy - uy * vx) * (p[a + 2] + p[b + 2] + p[c + 2]) < 0) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+    if ((uy * vz - uz * vy) * p[a] + (uz * vx - ux * vz) * p[a + 1] + (ux * vy - uy * vx) * p[a + 2] < 0) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
   }
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, IS * MI * 4, gl.DYNAMIC_DRAW);
-  for (let i = 0; i < 6; i++) { gl.enableVertexAttribArray(2 + i); gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, IS * 4, i * 16); gl.vertexAttribDivisor(2 + i, 1); }
-  prims.push({ vao, buf, n: ix.length });
+  buf(new Float32Array(p), gl.STATIC_DRAW); attr(0, 3, 24, 0); attr(1, 3, 24, 12);
+  buf(new Uint16Array(ix), gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+  prims.push({ vao, b: buf(IS * MI * 4), n: ix.length });
+  for (let i = 0; i < 6; i++) attr(2 + i, 4, IS * 4, i * 16, 1);
 }
 { // bevel box
   const p = [], ix = [], b = .07, id = (a, s, u, v) => (a * 2 + (s > 0)) * 4 + (u > 0) * 2 + (v > 0);
@@ -85,43 +94,34 @@ function mesh(p, ix) {
   for (let x = -1; x < 2; x += 2) for (let y = -1; y < 2; y += 2) for (let z = -1; z < 2; z += 2) ix.push(id(0, x, y, z), id(1, y, z, x), id(2, z, x, y));
   mesh(p, ix);
 }
-{ // sphere
-  const p = [], ix = [], R = 10, S = 16;
-  for (let j = 0; j <= R; j++) for (let i = 0; i <= S; i++) {
-    const a = j / R * Math.PI, b = i / S * 2 * Math.PI, x = Math.sin(a) * Math.cos(b), y = Math.cos(a), z = Math.sin(a) * Math.sin(b);
-    p.push(x / 2, y / 2, z / 2, x, y, z);
-    if (j < R && i < S) { const k = j * (S + 1) + i; if (j) ix.push(k, k + 1, k + S + 1); if (j < R - 1) ix.push(k + 1, k + S + 2, k + S + 1); }
-  }
+// sphere, cylinder, cone: a profile of [radius, y, normal radius, normal y] turned around the y axis
+const lathe = (pr) => {
+  const p = [], ix = [], S = 16;
+  pr.forEach(([r, y, nr, ny], j) => {
+    for (let i = 0; i <= S; i++) {
+      const a = i / S * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), k = j * (S + 1) + i;
+      p.push(r * c, y, r * s, nr * c, ny, nr * s);
+      if (j && i < S) ix.push(k - S - 1, k - S, k + 1, k - S - 1, k + 1, k);
+    }
+  });
   mesh(p, ix);
-}
-for (const rt of [.5, .12]) { // cylinder, cone
-  const p = [], ix = [], S = 16, sl = .5 - rt, il = 1 / Math.hypot(1, sl);
-  for (let i = 0; i <= S; i++) {
-    const a = i / S * 2 * Math.PI, x = Math.cos(a), z = Math.sin(a);
-    p.push(x * .5, -.5, z * .5, x * il, sl * il, z * il, x * rt, .5, z * rt, x * il, sl * il, z * il);
-    if (i < S) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
-  }
-  for (const [y, rr] of [[-.5, .5], [.5, rt]]) {
-    const c = p.length / 6; p.push(0, y, 0, 0, y * 2, 0);
-    for (let i = 0; i <= S; i++) { const a = i / S * 2 * Math.PI; p.push(Math.cos(a) * rr, y, Math.sin(a) * rr, 0, y * 2, 0); if (i < S) ix.push(c, c + 1 + i, c + 2 + i); }
-  }
-  mesh(p, ix);
+};
+lathe([...Array(11)].map((_, j) => { const a = j / 10 * Math.PI, s = Math.sin(a), c = Math.cos(a); return [s / 2, c / 2, s, c]; }));
+for (const rt of [.5, .12]) {
+  const sl = .5 - rt, il = 1 / Math.hypot(1, sl);
+  lathe([[0, -.5, 0, -1], [.5, -.5, 0, -1], [.5, -.5, il, sl * il], [rt, .5, il, sl * il], [rt, .5, 0, 1], [0, .5, 0, 1]]);
 }
 // particles
-pvao = gl.createVertexArray(); gl.bindVertexArray(pvao);
-pbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferData(gl.ARRAY_BUFFER, pdata.byteLength, gl.DYNAMIC_DRAW);
-for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); }
-gl.bindVertexArray(null);
+const pvao = gl.createVertexArray(); gl.bindVertexArray(pvao);
+const pbuf = buf(pdata.byteLength);
+for (let i = 0; i < 3; i++) attr(i, 4, 48, i * 16, 1);
+// level mesh: x,y,z, normal, material, ao
+const lvVao = gl.createVertexArray(); gl.bindVertexArray(lvVao);
+const lvBuf = buf(4);
+attr(0, 3, 32, 0); attr(1, 3, 32, 12); attr(2, 2, 32, 24);
 
 // ---------- level upload: mesh, shadow maps, light grid
 export function setLevel(verts) {
-  if (!lvVao) {
-    lvVao = gl.createVertexArray(); gl.bindVertexArray(lvVao);
-    lvBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lvBuf);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
-  }
   gl.bindVertexArray(lvVao); gl.bindBuffer(gl.ARRAY_BUFFER, lvBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
   lvN = verts.length / 8;
 
@@ -140,10 +140,10 @@ export function setLevel(verts) {
       }
     }
   });
-  gl.bindTexture(T2, tLG); gl.texImage2D(T2, 0, gl.RGBA8UI, W * 2, W, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, lg);
+  gl.activeTexture(gl.TEXTURE3); gl.texImage2D(T2, 0, gl.RGBA8UI, W * 2, W, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, lg);
 
   // shadow cube maps, 6 faces in a 3x2 atlas for each light
-  gl.bindFramebuffer(FB, fbo); gl.useProgram(pS.p); gl.bindVertexArray(lvVao);
+  gl.bindFramebuffer(FB, fbo); gl.bindVertexArray(lvVao);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
   const m = new Float32Array(16), A = 1.005013, B = -.200501, k = 1 / 1.04;
@@ -162,7 +162,7 @@ export function setLevel(verts) {
       }
       m[12] = -tr * k; m[13] = -tu * k; m[14] = -A * sg * lp[ax] + B; m[15] = -sg * lp[ax];
       gl.viewport(f % 3 * SS, (f / 3 | 0) * SS, SS, SS);
-      gl.uniformMatrix4fv(pS.uVP, false, m); gl.drawArrays(gl.TRIANGLES, 0, lvN);
+      uni(pS, { uVP: m }); gl.drawArrays(gl.TRIANGLES, 0, lvN);
     }
   });
   gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -171,16 +171,24 @@ export function setLevel(verts) {
 
 // ---------- per-frame data
 // Instance: prim, matrix, tint, material, emission gain, uv scale, ao, flat glow, pass (1 = view model)
+const Q = new Float32Array(25);
 export function inst(pr, m, r, g, b, mat, em = 0, uvs = .5, ao = 1, glow = 0, pass = 0) {
-  const o = idata[pass][pr]; if (o.n >= MI) return;
-  const d = o.d, k = o.n++ * IS;
-  d.set(m, k); d[k + 16] = r; d[k + 17] = g; d[k + 18] = b; d[k + 19] = mat; d[k + 20] = em; d[k + 21] = uvs; d[k + 22] = ao; d[k + 23] = glow;
+  Q[0] = pr; Q.set(m, 1); Q.set([r, g, b, mat, em, uvs, ao, glow], 17);
+  if (gr) gr.push(Q.slice()); else put(Q, pass);
+}
+// Queues an instance record [prim, 24 instance floats] for this frame.
+export function put(q, pass = 0) { const o = idata[pass][q[0]]; if (o.n < MI) o.d.set(q.subarray(1), o.n++ * IS); }
+// Runs fn and returns the instance records it made, instead of drawing them.
+export function grab(fn) { gr = []; fn(); const r = gr; gr = 0; return r; }
+// World point -> [x, y] in CSS pixels of the canvas, w (<= 0: behind the camera)
+export function project(x, y, z) {
+  const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+  return [((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w + 1) * cv.clientWidth / 2, (1 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w) * cv.clientHeight / 2, w];
 }
 // Particle: position, size, premultiplied colour + alpha, extra vector, mode
 export function part(x, y, z, s, r, g, b, a, bx = 0, by = 0, bz = 0, mode = 0) {
   if (pn >= MP) return;
-  const k = pn++ * 12; pdata[k] = x; pdata[k + 1] = y; pdata[k + 2] = z; pdata[k + 3] = s; pdata[k + 4] = r; pdata[k + 5] = g; pdata[k + 6] = b; pdata[k + 7] = a;
-  pdata[k + 8] = bx; pdata[k + 9] = by; pdata[k + 10] = bz; pdata[k + 11] = mode;
+  pdata.set([x, y, z, s, r, g, b, a, bx, by, bz, mode], pn++ * 12);
 }
 // Dynamic light for this frame. pri: higher wins when there are more than 8.
 export function light(x, y, z, r, cr, cg, cb, pri = 0) { dls.push([x, y, z, r, cr, cg, cb, pri]); }
@@ -189,50 +197,44 @@ export function light(x, y, z, r, cr, cg, cb, pri = 0) { dls.push([x, y, z, r, c
 export function drop() { dls.length = pn = 0; for (const p of idata) for (const o of p) o.n = 0; }
 
 function target(w, h, depth) {
-  const t = gl.createTexture(); gl.bindTexture(T2, t); gl.texStorage2D(T2, 1, gl.RGBA16F, w, h); tpar(T2, 1);
+  const t = tex(11); gl.texStorage2D(T2, 1, gl.RGBA16F, w, h); tpar(T2, 1);
   const f = gl.createFramebuffer(); gl.bindFramebuffer(FB, f); gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT0, T2, t, 0);
   let d;
-  if (depth) { d = gl.createTexture(); gl.bindTexture(T2, d); gl.texStorage2D(T2, 1, gl.DEPTH_COMPONENT24, w, h); tpar(T2); gl.framebufferTexture2D(FB, gl.DEPTH_ATTACHMENT, T2, d, 0); }
+  if (depth) { d = tex(11); gl.texStorage2D(T2, 1, gl.DEPTH_COMPONENT24, w, h); tpar(T2); gl.framebufferTexture2D(FB, gl.DEPTH_ATTACHMENT, T2, d, 0); }
   return { t, f, w, h, d };
 }
 function resize() {
   rw = cv.width; rh = cv.height;
-  if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); for (const o of [sc, ...bl]) { gl.deleteTexture(o.t); gl.deleteTexture(o.d); gl.deleteFramebuffer(o.f); } }
-  const sm = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
-  ms = { f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
-  gl.bindFramebuffer(FB, ms.f);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, ms.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, sm, gl.RGBA16F, rw, rh);
-  gl.framebufferRenderbuffer(FB, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ms.c);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, ms.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, sm, gl.DEPTH_COMPONENT24, rw, rh);
-  gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, ms.d);
-  sc = target(rw, rh, 1);
+  if (ms) { gl.deleteFramebuffer(ms.f); ms.r.map((r) => gl.deleteRenderbuffer(r)); for (const o of [sc, hA, hB, ...bl]) { gl.deleteTexture(o.t); gl.deleteTexture(o.d); gl.deleteFramebuffer(o.f); } }
+  // multisampled colour + depth
+  ms = { f: gl.createFramebuffer() }; gl.bindFramebuffer(FB, ms.f);
+  ms.r = [[gl.RGBA16F, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].map(([f, a]) => {
+    const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)[0]), f, rw, rh); gl.framebufferRenderbuffer(FB, a, gl.RENDERBUFFER, r);
+    return r;
+  });
+  sc = target(rw, rh, 1); hA = target(rw >> 1, rh >> 1); hB = target(rw >> 1, rh >> 1);
   bl = []; for (let i = 1; i < 6; i++) bl.push(target(Math.max(1, rw >> i), Math.max(1, rh >> i)));
+  [sc.d, sc.t, bl[0].t, hA.t, hB.t].map((t, i) => bind(i + 5, t));
 }
 
 function drawInst(pass) {
   for (let i = 0; i < 4; i++) {
     const o = idata[pass][i]; if (!o.n) continue;
     const pr = prims[i];
-    gl.bindVertexArray(pr.vao); gl.bindBuffer(gl.ARRAY_BUFFER, pr.buf);
+    gl.bindVertexArray(pr.vao); gl.bindBuffer(gl.ARRAY_BUFFER, pr.b);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.d, 0, o.n * IS);
     gl.drawElementsInstanced(gl.TRIANGLES, pr.n, gl.UNSIGNED_SHORT, 0, o.n);
     o.n = 0;
   }
 }
-function setMain(p, vp, t) {
-  gl.useProgram(p.p);
-  gl.uniformMatrix4fv(p.uVP, false, vp);
-  gl.uniform3f(p.uCam, cam.x, cam.y, cam.z);
-  gl.uniform3fv(p.uAmb, L.th.amb); gl.uniform4f(p.uFog, ...L.th.fog, .028); gl.uniform3f(p.uLc, L.th.l[0] * 5, L.th.l[1] * 5, L.th.l[2] * 5);
-  gl.uniform1f(p.uT, t);
-  gl.uniform1i(p.uA, 0); gl.uniform1i(p.uNm, 1); gl.uniform1i(p.uSh, 2); gl.uniform1i(p.uLG, 3); gl.uniform1i(p.uLD, 4);
-  gl.uniform4fv(p.uDL, DL); gl.uniform3fv(p.uDC, DC);
-}
+const full = () => { gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
 export function render(t) {
   if (cv.width != rw || cv.height != rh) resize();
-  const asp = rw / rh;
+  const asp = rw / rh, th = L.th, cr = Math.cos(cam.roll), sr = Math.sin(cam.roll), ty = Math.tan(cam.fov / 2), tx = ty * asp, al = cam.alarm, E = [cam.x, cam.y, cam.z];
   view(V, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
+  for (let i = 0; i < 16; i += 4) { const a = V[i], b = V[i + 1]; V[i] = cr * a - sr * b; V[i + 1] = sr * a + cr * b; }
   mul(VP, persp(P, cam.fov, asp, .05, 200), V);
   mul(VP2, persp(P, 1.0, asp, .02, 20), V);
   // dynamic lights: nearest 8
@@ -240,69 +242,70 @@ export function render(t) {
   dls.sort((a, b) => key(a) - key(b));
   DL.fill(0);
   for (let i = 0; i < 8 && i < dls.length; i++) { DL.set(dls[i].slice(0, 4), i * 4); DC.set(dls[i].slice(4, 7), i * 3); }
-  // static light colours with flicker; the 8 lights nearest to the camera also glow in the air
-  const air = dls.filter((l) => !l[7]);   // no glow for the head lamp and for short flashes: near the camera they fill the screen
+  // static light colours
+  const red = (c, f) => c.map((v, i) => (v + ([1, .06, .03][i] - v) * al * .85) * f);
   L.lights.forEach((l, k) => {
-    const f = l.f && Math.abs(Math.sin(Math.floor(t * 11) * 12.9898 + l.f) * 43758.5) % 1 < .32 ? .1 : 1, c = [l.col[0] * 5 * f, l.col[1] * 5 * f, l.col[2] * 5 * f];
-    ld.set(c, (ML + k) * 4);
-    air.push([l.x, l.y, l.z, l.r * .5, ...c, 0]);
+    // flicker; alarm: dim red pulse with a phase for each light. Light data alpha: fan cookie.
+    const f = (l.f && Math.abs(Math.sin(Math.floor(t * 11) * 12.9898 + l.f) * 43758.5) % 1 < .32 ? .5 : 5) * (1 - al * (.8 - .6 * Math.max(Math.sin(t * 4 + k * 1.7), 0)));
+    const c = red(l.col, f);
+    ld.set([...c, l.fan | 0], (ML + k) * 4);
+    // volumetric shaft from the light down to the floor
+    if (l.sh) part(l.x, l.y - .15, l.z, .3, c[0] * .012, c[1] * .012, c[2] * .012, 0, l.x, F[(l.z | 0) * W + (l.x | 0)], l.z, 6);
   });
-  gl.bindTexture(T2, tLD); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
-  air.sort((a, b) => key(a) - key(b));
-  AL.fill(0);
-  for (let i = 0; i < 8 && i < air.length; i++) { AL.set(air[i].slice(0, 4), i * 4); AC.set(air[i].slice(4, 7), i * 3); }
+  gl.activeTexture(gl.TEXTURE4); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
   dls.length = 0;
 
   gl.bindFramebuffer(FB, ms.f); gl.viewport(0, 0, rw, rh);
-  gl.clearColor(...L.th.fog, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.clearColor(...th.fog, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2A, tA);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2A, tN);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(T2A, tSh);
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(T2, tLG);
-  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(T2, tLD);
-  setMain(pL, VP, t);
-  gl.bindVertexArray(lvVao); gl.drawArrays(gl.TRIANGLES, 0, lvN);
-  setMain(pI, VP, t); drawInst(0);
+  const MU = {
+    uVP: VP, uCam: E, uAmb: th.amb, uFog: [...th.fog, .028], uLc: red(th.l, 5 - al * 3), uT: t, uDL: DL, uDC: DC,
+    uGw: [L.sx, L.sz, cam.gt < 1.7 ? 2 + cam.gt * cam.gt * 50 : 1e4], uRm: th.l2.map((v) => v * .2),
+  };
+  uni(pL, MU); gl.bindVertexArray(lvVao); gl.drawArrays(gl.TRIANGLES, 0, lvN);
+  uni(pI, MU); drawInst(0);
+  // sky: only where nothing was drawn (depth test at the far plane)
+  gl.depthMask(false); uni(pK, { uCam: E, uRx: [V[0] * tx, V[4] * tx, V[8] * tx], uRy: [V[1] * ty, V[5] * ty, V[9] * ty], uRz: [-V[2], -V[6], -V[10]], uT: t, uSky: th.sky || th.l, uFog: th.fog }); full(); gl.depthMask(true);
   // view model: own projection, in front of everything
   // The head lamp (slot 0) must not light the weapon: replace it with a key light above and left of the camera.
   DL.set([cam.x + V[1] * .5 - V[0] * .4 + V[2] * .2, cam.y + V[5] * .5 - V[4] * .4 + V[6] * .2, cam.z + V[9] * .5 - V[8] * .4 + V[10] * .2, 3]); DC.set([.5, .46, .42]);
-  gl.uniform4fv(pI.uDL, DL); gl.uniform3fv(pI.uDC, DC);
-  gl.depthRange(0, .08); gl.uniformMatrix4fv(pI.uVP, false, VP2); drawInst(1); gl.depthRange(0, 1);
+  uni(pI, { uDL: DL, uDC: DC, uRm: [0, 0, 0], uVP: VP2 });
+  gl.depthRange(0, .08); drawInst(1); gl.depthRange(0, 1);
   // particles
+  const hp = pn;
   if (pn) {
     // scene depth for soft particles
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sc.f);
     gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(FB, ms.f);
-    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(T2, sc.d);
-    gl.useProgram(pP.p); gl.uniform1i(pP.uD, 5); gl.uniform2f(pP.uRes, 1 / rw, 1 / rh); gl.uniformMatrix4fv(pP.uVP, false, VP); gl.uniform3f(pP.uCam, cam.x, cam.y, cam.z);
-    gl.uniform3f(pP.uR, V[0], V[4], V[8]); gl.uniform3f(pP.uU, V[1], V[5], V[9]);
+    uni(pP, { uRes: [1 / rw, 1 / rh], uVP: VP, uCam: E, uR: [V[0], V[4], V[8]], uU: [V[1], V[5], V[9]], uT: t });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pdata, 0, pn * 12);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pn); pn = 0;
     gl.depthMask(true);
   }
-  // resolve + bloom
+  // resolve
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sc.f);
-  gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
-  gl.bindVertexArray(emptyVao); gl.useProgram(pB.p); gl.uniform1i(pB.uS, 0); gl.activeTexture(gl.TEXTURE0);
+  gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.COLOR_BUFFER_BIT | (hp ? 0 : gl.DEPTH_BUFFER_BIT), gl.NEAREST);
+  [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND].map((c) => gl.disable(c));
+  // ambient occlusion + floor reflections at half resolution, then the depth-aware blur
+  gl.bindFramebuffer(FB, hA.f); gl.viewport(0, 0, hA.w, hA.h);
+  uni(pO, { uTn: [tx, ty], uPx: [1 / rw, 1 / rh], uUp: [V[4], V[5], V[6]] }); full();
+  gl.bindFramebuffer(FB, hB.f); uni(pO2, {}); full();
+  // bloom
+  gl.activeTexture(gl.TEXTURE10);
   const pass = (src, dst, mode) => {
     gl.bindFramebuffer(FB, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(T2, src.t);
-    gl.uniform2f(pB.uPx, 1 / src.w, 1 / src.h); gl.uniform1i(pB.uMode, mode); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    uni(pB, { uPx: [1 / src.w, 1 / src.h], uMode: mode }); full();
   };
   pass(sc, bl[0], 0);
   for (let i = 1; i < 5; i++) pass(bl[i - 1], bl[i], 1);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   for (let i = 4; i > 0; i--) pass(bl[i], bl[i - 1], 2);
   gl.disable(gl.BLEND);
-  // final
-  gl.bindFramebuffer(FB, null); gl.viewport(0, 0, rw, rh); gl.useProgram(pF.p);
-  gl.bindTexture(T2, sc.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, bl[0].t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(T2, sc.d);
-  const ty = Math.tan(cam.fov / 2), tx = ty * asp;
-  gl.uniform1i(pF.uS, 0); gl.uniform1i(pF.uB, 1); gl.uniform1i(pF.uD, 2);
-  gl.uniform3f(pF.uCam, cam.x, cam.y, cam.z); gl.uniform3f(pF.uRx, V[0] * tx, V[4] * tx, V[8] * tx); gl.uniform3f(pF.uRy, V[1] * ty, V[5] * ty, V[9] * ty); gl.uniform3f(pF.uRz, -V[2], -V[6], -V[10]);
-  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform2f(pF.uTn, tx, ty); gl.uniform3f(pF.uUp, V[4], V[5], V[6]); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // composite. Grade: shadows towards the accent colour, highlights towards the light colour.
+  const tn = (c, k) => { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map((v) => 1 + (v / l - 1) * k); };
+  gl.bindFramebuffer(FB, null); gl.viewport(0, 0, rw, rh);
+  uni(pF, { uGs: tn(th.l2, .2), uGh: tn(th.l, .12), uW: [cam.warp, cam.hurt], uFl: cam.flash, uX: [t % 100, cam.exp, cam.bloom] });
+  full();
 }

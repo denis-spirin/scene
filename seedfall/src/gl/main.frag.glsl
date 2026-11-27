@@ -1,5 +1,5 @@
 // Main fragment shader: procedural materials, shadowed static lights from a light grid, dynamic lights, fog.
-uniform vec3 uCam, uAmb, uLc;
+uniform vec3 uCam, uAmb, uLc, uRm; // uRm: rim light colour (instances)
 uniform vec4 uFog;
 uniform float uT;
 uniform sampler2DArray uA, uNm;
@@ -10,6 +10,7 @@ uniform vec4 uDL[8];
 uniform vec3 uDC[8];
 in vec3 vP, vN, vO, vQ;
 in vec4 vC, vE;
+in float vG;
 out vec4 o;
 vec3 N, V, dif, F0;
 float gls;
@@ -42,10 +43,12 @@ void main() {
   vec3 G = normalize(vN);
   vec3 q = abs(vQ);
   vec2 uv = q.y > q.x && q.y > q.z ? vO.xz : q.x > q.z ? vO.zy : vO.xy;
-  float m = vC.a;
-  if (m == 14.) uv += sin(uv.yx * 9. + uT * .7) * .03;
+  float m = floor(vC.a + .5);
+  if (m == 14. || m == 25.) uv += sin(uv.yx * 9. + uT * .7) * .03;
   vec4 a = texture(uA, vec3(uv, m)), n = texture(uNm, vec3(uv, m));
-  vec3 alb = a.rgb * a.rgb * vC.rgb;
+  // large-scale variation in world space against visible tiling, grime where the ambient occlusion is low
+  float mv = vn(uv * .31) * .65 + vn(uv * 1.7) * .35, ao = vE.z, gr = smoothstep(.8, .3, ao + mv * .5 - .25);
+  vec3 alb = a.rgb * a.rgb * vC.rgb * (.72 + .56 * mv) * (1. - gr * vec3(.25, .32, .4));
   // tangent frame from derivatives
   vec3 d1 = dFdx(vP), d2 = dFdy(vP);
   vec2 u1 = dFdx(uv), u2 = dFdy(uv);
@@ -55,7 +58,7 @@ void main() {
   vec2 nn = n.xy * 2. - 1.;
   N = normalize((T * nn.x + B * nn.y) * im + G * sqrt(max(1. - dot(nn, nn), 0.)));
   V = normalize(uCam - vP);
-  float ro = a.a, mt = n.a, ao = vE.z;
+  float ro = mix(a.a, 1., gr * .6), mt = n.a;
   gls = exp2(9. * (1. - ro) + 1.);
   F0 = mix(vec3(.04), alb, mt);
   dif = alb * (1. - mt * .85);
@@ -74,13 +77,23 @@ void main() {
       float d = length(L);
       if (d > lp.w) continue;
       vec3 e = lit(L, lp.w);
+      // fan: rotating blade shadows around the vertical axis of the light
+      if (lc.a > 0.) e *= .2 + .8 * smoothstep(-.3, .3, sin(atan(L.z, L.x) * 4. + uT * 3.));
       if (e.r + e.g + e.b > 0.) c += lc.rgb * dao * e * shd(-L + G * (.03 + .015 * d), float(id));
     }
   }
+  c *= vG;
   // dynamic lights, no shadow
   for (int i = 0; i < 8; i++) if (uDL[i].w > 0.) c += uDC[i] * lit(uDL[i].xyz - vP, uDL[i].w) * dao;
-  // emission
-  c += (m == 8. ? uLc * .45 : m == 11. ? uLc * .7 : alb * 5.) * n.b * vE.x + vC.rgb * vE.w;
+  // emission; lava, signs and screens pulse slowly; glow at the front of the grow-in wave
+  c += (m == 8. ? uLc * .45 : m == 11. ? uLc * .7 : alb * 5.) * n.b * vE.x * (m == 25. || m == 27. || m == 18. ? .75 + .25 * sin(uT * 2. + dot(vP, vec3(1.3, .4, .9))) : 1.)
+    + vC.rgb * vE.w;
+  // rising geometry: thin glowing lines of the cell grid in the accent colour
+  vec2 gq = abs(fract(uv * 2.) - .5);
+  c += uRm * 20. * (1. - vG) * smoothstep(.5 - min(fwidth(uv.x + uv.y) * 3., .06), .5, max(gq.x, gq.y));
+#ifdef I
+  c += uRm * pow(1. - max(dot(N, V), 0.), 4.) * 2.;
+#endif
   c = mix(uFog.rgb, c, exp(-length(uCam - vP) * uFog.a));
   o = vec4(c, 1);
 }

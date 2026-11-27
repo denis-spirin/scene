@@ -107,11 +107,27 @@ export function debugInit(api) {
       else if (m >= 0) D.tp(3.5 + m % 5 * 2.2, 1.2 + (m / 5 | 0) * 2.2, 6.6);
       else D.tp(8, 4.5, 11.2);
     },
+    // Render test room (RENDER): open sky over the front half, a window in the north wall, a light shaft, a fan light.
+    // th: theme index. fx: function (t) called each frame to draw extra things.
+    scene: (th = 0, fx = 0) => {
+      D.swatch(-1); D.fx = fx;
+      L.th = THEMES[th]; L.sx = 12; L.sz = 20;
+      for (let z = 2; z < 23; z++) for (let x = 2; x < 23; x++) { F[z * W + x] = 0; C[z * W + x] = 10; if (z < 12) FL[z * W + x] |= 64; }
+      L.lights = [{ x: 12, y: 5.6, z: 17.5, r: 12, col: [1, .9, .75], f: 0, sh: 1 }, { x: 5, y: 5.5, z: 19, r: 9, col: [.6, .8, 1], f: 0, fan: 1 }, { x: 18, y: 3, z: 7, r: 10, col: L.th.l, f: 0 }];
+      R.setLevel(custom(() => {
+        box(2, -1, 2, 22, 0, 22, 4); box(2, 0, 1, 9, 10, 2, 0); box(15, 0, 1, 22, 10, 2, 0); box(9, 0, 1, 15, 1.3, 2, 6); box(9, 3.5, 1, 15, 10, 2, 0);
+        box(2, 0, 22, 22, 10, 23, 1); box(22, 0, 2, 23, 10, 22, 2); box(1, 0, 2, 2, 10, 22, 1);
+        box(2, 6, 12, 22, 6.3, 22, 16); box(11, 0, 15, 12, 6, 16, 6); box(5, 0, 17, 6.2, 1.2, 18.2, 9); box(11, 5.9, 17, 13, 6, 18, 8);
+        box(16, 0, 14, 19, .4, 17, 3); box(4, 0, 4, 7, 2, 4.5, 2, .7);
+      }));
+      D.tp(12, 1.6, 21, 0, .15);
+    },
     // Model viewer. kind: 'e' enemy, 'w' weapon, 'p' pickup, 'o' other prop. st: state overrides, st.yaw: view angle,
     // st.d: distance, st.anim: 1 = animate with time
     show: (kind, type, st = {}) => { D.swatch(-1); D.tp(8, 1.5, kind == 'e' ? 13 : 9); view = { kind, type, st }; },
     draw: (t) => {
       fr++;
+      if (D.fx) D.fx(t);
       if (!view) return;
       const s = view.st || {}, c = R.cam, d = s.d || 2.6;
       R.light(c.x + 1, c.y + .5, c.z, 9, .5, .47, .42);

@@ -310,7 +310,7 @@ export function update(dt) {
   c.fov = G.cfg.fov * (1 - pl.zm * .62) + max(0, pl.dt) * .9 + max(0, pl.slt) * .15;
   c.yaw = pl.yaw + (rnd() - .5) * sh; c.pitch = pl.pitch + pl.rk + (rnd() - .5) * sh;
   c.roll = pl.roll + (rnd() - .5) * sh * .5;
-  c.hurt = max(pl.hurt, pl.lo * (.35 + .15 * sin(G.t * 7))); c.warp = max(0, pl.dt * 4, pl.pt); c.alarm = G.alarm; c.gt = G.ft;
+  c.hurt = max(pl.hurt, pl.lo * (.35 + .15 * sin(G.t * 7))); c.warp = max(0, pl.dt * 4, pl.pt); c.alarm += (G.alarm - c.alarm) * min(1, dt * 2);
   listener(c.x, c.y, c.z, c.yaw);
 
   // --- weapons
@@ -471,11 +471,11 @@ const PCOL = { hp: [.1, .8, .2], ar: [.2, .4, 1], key: [1, .7, .1], cell: [1, .7
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
   R.light(c.x - fx * .4, c.y + .5, c.z - fz * .4, 6.5, .28, .25, .22, 2);
-  c.flash = [.55, 1, .7, G.pf * .25];
+  c.flash = [.55, 1, .7, G.pf * .25]; c.gt = G.st ? G.ft : 99;
   // dust in the air near the camera, sparks from broken lights
   if (dt) {
     const k = L.th.l;
-    FX.spawn(c.x + rnd() * 16 - 8, c.y + rnd() * 3 - 1.6, c.z + rnd() * 16 - 8, rnd() * .2 - .1, rnd() * .1 - .05, rnd() * .2 - .1, 5, .012 + rnd() * .012, k[0] * .5, k[1] * .5, k[2] * .5, 0, -.01);
+    FX.spawn(c.x + rnd() * 16 - 8, c.y + rnd() * 3 - 1.6, c.z + rnd() * 16 - 8, rnd() * .2 - .1, rnd() * .1 - .05, rnd() * .2 - .1, 5, .012 + rnd() * .012, k[0] * .12, k[1] * .12, k[2] * .12, 0, -.01);
     for (const l of L.lights) if (l.f && rnd() < dt * .4 && hypot(l.x - c.x, l.z - c.z) < 25) { FX.burst(7, l.x, l.y + .3, l.z, 3, 1.1, .035, 5, 3, 1, 0, 9); sfx(5, l.x, l.y, l.z, .5, 1.6); }
   }
   for (const d of L.doors) if (!d.op) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); PR.prop('door', M, t, d); }

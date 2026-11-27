@@ -4,19 +4,19 @@ import { fh } from './level.js';
 import { m4, trs, scl, mul } from './math.js';
 import { ID } from './models.js';
 
-const MP = 1500, ST = 14, pd = new Float32Array(MP * ST), rnd = Math.random, M = m4();
+const MP = 1500, ST = 15, pd = new Float32Array(MP * ST), rnd = Math.random, M = m4();
 let pc = 0, beams = [], decs = [], fls = [], gibs = [], rings = [], wrecks = [];
 
 export function clear() { pd.fill(0); beams = []; decs = []; fls = []; gibs = []; rings = []; wrecks = []; }
 
-// a: 0 = additive, else alpha. grav > 0: falls and bounces. grav <= 0: floats with drag.
-export function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a = 0, grav = 0) {
-  pd.set([x, y, z, vx, vy, vz, life, life, size, r, g, b, a, grav], pc++ % MP * ST);
+// a: 0 = additive, else alpha. grav > 0: falls and bounces. grav <= 0: floats with drag. puff: 1 = noise puff (fire, smoke).
+export function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a = 0, grav = 0, puff = 0) {
+  pd.set([x, y, z, vx, vy, vz, life, life, size, r, g, b, a, grav, puff], pc++ % MP * ST);
 }
-export function burst(n, x, y, z, sp, life, size, r, g, b, a, grav, uy = 0) {
+export function burst(n, x, y, z, sp, life, size, r, g, b, a, grav, uy = 0, puff = 0) {
   while (n--) {
     const u = rnd() * 2 - 1, p = rnd() * 6.283, q = Math.sqrt(1 - u * u), s = sp * (.25 + rnd() * .75);
-    spawn(x, y, z, q * Math.cos(p) * s, u * s + uy, q * Math.sin(p) * s, life * (.5 + rnd() * .5), size * (.6 + rnd() * .8), r, g, b, a, grav);
+    spawn(x, y, z, q * Math.cos(p) * s, u * s + uy, q * Math.sin(p) * s, life * (.5 + rnd() * .5), size * (.6 + rnd() * .8), r, g, b, a, grav, puff);
   }
 }
 export function beam(ax, ay, az, bx, by, bz, w, r, g, b, life) { beams.push([ax, ay, az, bx, by, bz, w, r, g, b, life, life]); }
@@ -26,13 +26,15 @@ export function gib(n, x, y, z, c) {
   while (n--) gibs.push({ x, y, z, vx: (rnd() - .5) * 9, vy: 2 + rnd() * 6, vz: (rnd() - .5) * 9, a: rnd() * 6, s: .05 + rnd() * .1, l: 2.5 + rnd() * 2, c });
 }
 export function boom(x, y, z, r) {
-  spawn(x, y, z, 0, 0, 0, .13, r * .8, 5, 2.2, .5, 0, -.01);
-  burst(20, x, y, z, r * 2.4, .6, r * .24, 2.8, 1.3, .32, 0, -2);
-  burst(7, x, y, z, r * .9, 1.3, r * .4, .007, .0065, .006, .5, -1);
-  burst(30, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
+  // white core, fire balls, smoke that stays, sparks, a ring on the floor
+  spawn(x, y, z, 0, 0, 0, .12, r * .7, 6, 4, 2, 0, -.01);
+  burst(9, x, y, z, r * 2, .55, r * .42, 3.4, 1.5, .3, 0, -2, 0, 1);
+  burst(6, x, y, z, r * 1.2, .8, r * .5, 1.6, .45, .08, 0, -3, 0, 1);
+  burst(7, x, y, z, r * .8, 2.2, r * .55, .012, .011, .01, .7, -1.2, 0, 1);
+  burst(26, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
   flash(x, y, z, r * 2.4, 3.6, 1.5, .4, .4);
   const f = fh(x, z);
-  if (y - f < 1.5 && f < 90) decal(x, f, z, 0, 1, 0, r * .6);
+  if (y - f < 1.5 && f < 90) { decal(x, f, z, 0, 1, 0, r * .6); ring(x, f + .05, z, r * 1.6, 1.5, .8, .3); }
 }
 // ring on the floor that grows to radius r
 export function ring(x, y, z, r, cr, cg, cb) { rings.push([x, y, z, r, cr, cg, cb, .45]); }
@@ -73,7 +75,8 @@ export function step(dt) {
     if (gr > 0) { if (pd[k + 4] < 0 && pd[k + 1] < fh(pd[k], pd[k + 2]) + .03) { pd[k + 4] *= -.4; pd[k + 3] *= .6; pd[k + 5] *= .6; } }
     else { const d = 1 - Math.min(1, dt * 2.5); pd[k + 3] *= d; pd[k + 4] *= d; pd[k + 5] *= d; }
     const s = pd[k + 8] * (gr > 0 ? .4 + f * .6 : 1.8 - f), q = a ? a * f : f * f;
-    R.part(pd[k], pd[k + 1], pd[k + 2], s, pd[k + 9] * q, pd[k + 10] * q, pd[k + 11] * q, a ? q : 0);
+    if (pd[k + 14]) R.part(pd[k], pd[k + 1], pd[k + 2], s, pd[k + 9] * q, pd[k + 10] * q, pd[k + 11] * q, a ? q : 0, 1 - f, k * .013, 0, 5);
+    else R.part(pd[k], pd[k + 1], pd[k + 2], s, pd[k + 9] * q, pd[k + 10] * q, pd[k + 11] * q, a ? q : 0);
   }
   beams = beams.filter((b) => {
     const f = b[10] / b[11]; R.part(b[0], b[1], b[2], b[6], b[7] * f, b[8] * f, b[9] * f, 0, b[3], b[4], b[5], 2);
