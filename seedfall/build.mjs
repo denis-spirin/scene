@@ -1,10 +1,14 @@
 // Build: bundles src/main.js into one self-contained HTML file.
-//   node build.mjs          -> dev.html (debug hooks, readable) + index.html (release)
+//   node build.mjs          -> dev.html (debug hooks, readable) + index.html (release, packed)
 //   node build.mjs --dev    -> dev.html only (fast)
+//   node build.mjs --tune   -> also search packer parameters for the current source and save
+//                              them to tools/pack-params.json (deterministic, ~1-2 min)
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { pack } from './tools/pack.mjs';
+import { minify } from 'terser';
+import { pack, loadParams, PARAMS_FILE } from './tools/pack.mjs';
+import { tune } from './tools/tune.mjs';
 import { minGLSL } from './tools/minglsl.mjs';
 
 const devOnly = process.argv.includes('--dev');
@@ -32,25 +36,38 @@ async function bundle(debug) {
     target: 'es2022',
     legalComments: 'none',
   });
-  return r.outputFiles[0].text.trim();
+  const js = r.outputFiles[0].text.trim();
+  if (debug) return js;
+  // Second pass: terser's renaming and compression make the packed file ~3% smaller.
+  // reduce_vars off: the code gets longer but packs ~30 bytes smaller.
+  return (await minify(js, { ecma: 2022, compress: { passes: 2, reduce_vars: false }, mangle: true, format: { ascii_only: true } })).code;
 }
 
 const shell = fs.readFileSync('src/shell.html', 'utf8');
 const html = (js, size) => shell.replace('/*JS*/', () => js).replace('SIZE00', size);
+const fmt = (n) => n.toLocaleString('en-US').padStart(6, '0');
 
 fs.writeFileSync('dev.html', html(await bundle(true), 'dev'));
 if (!devOnly) {
   const js = await bundle(false);
-  // The title screen shows the size of the file. The size text is part of the file, so repeat until stable.
-  let size = '00,000', out;
-  for (let i = 0; i < 6; i++) {
-    out = await pack(html(js, size));
-    const s = out.length.toLocaleString('en-US').padStart(6, '0');
-    if (s === size) break;
-    size = s;
+  let params = loadParams();
+  if (process.argv.includes('--tune')) {
+    const b = Buffer.from(html(js, '00,000'));
+    ({ p: params } = tune(b, b.every((c) => c < 128) ? 7 : 8, params, { maxEvals: 500, log: (s) => console.log('tune', s) }));
+    fs.writeFileSync(PARAMS_FILE, JSON.stringify(params) + '\n');
   }
+  // The title screen shows the size of the file, and the size text is inside the packed data.
+  // Pack with a guess, then with the resulting size, until the file is not larger than the
+  // number it shows; then pad it (with spaces after the script) to exactly that number.
+  let n = (await pack(html(js, '00,000'), { params })).length, out;
+  for (;;) {
+    out = await pack(html(js, fmt(n)), { params });
+    if (out.length <= n) break;
+    n = out.length;
+  }
+  if (out.length < n) out = await pack(html(js, fmt(n)), { params, pad: n });
   fs.writeFileSync('index.html', out);
-  const plain = Buffer.from(html(js, size));
+  const plain = Buffer.from(html(js, fmt(n)));
   console.log(`js min      ${js.length} bytes`);
   console.log(`html plain  ${plain.length} bytes (gzip ${zlib.gzipSync(plain, { level: 9 }).length})`);
   console.log(`index.html  ${out.length} bytes  <- shipped`);
