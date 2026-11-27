@@ -74,6 +74,7 @@ export function debugInit(api) {
     // swatch(m): camera near material m. swatch(m, 1): material m on the floor and on a wall, low camera.
     swatch: (m, room) => {
       G.st = 0; D.hold = 1;
+      document.getElementById('o').style.display = 'none';
       GM.ents.length = GM.picks.length = GM.bars.length = GM.shots.length = 0; FX.clear();
       F.fill(99); C.fill(-99); RR.fill(0); DI.fill(0); FL.fill(0);
       for (let z = 2; z < 24; z++) for (let x = 2; x < 24; x++) { F[z * W + x] = 0; C[z * W + x] = 10; }

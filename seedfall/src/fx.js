@@ -23,7 +23,7 @@ export function beam(ax, ay, az, bx, by, bz, w, r, g, b, life) { beams.push([ax,
 export function decal(x, y, z, nx, ny, nz, s) { decs.push([x, y, z, nx, ny, nz, s, 25]); if (decs.length > 90) decs.shift(); }
 export function flash(x, y, z, rad, r, g, b, life) { fls.push([x, y, z, rad, r, g, b, life, life]); }
 export function gib(n, x, y, z, c) {
-  while (n--) gibs.push({ x, y, z, vx: (rnd() - .5) * 9, vy: 2 + rnd() * 6, vz: (rnd() - .5) * 9, a: rnd() * 6, s: .07 + rnd() * .16, l: 2.5 + rnd() * 2, c });
+  while (n--) gibs.push({ x, y, z, vx: (rnd() - .5) * 9, vy: 2 + rnd() * 6, vz: (rnd() - .5) * 9, a: rnd() * 6, s: .05 + rnd() * .1, l: 2.5 + rnd() * 2, c });
 }
 export function boom(x, y, z, r) {
   burst(22, x, y, z, r * 2.4, .6, r * .26, 2.8, 1.3, .32, 0, -2);
