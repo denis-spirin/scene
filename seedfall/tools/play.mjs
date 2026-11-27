@@ -21,7 +21,11 @@ for (const seed of seeds) {
   await p.waitForFunction(() => window.D && window.D.ready, null, { timeout: 60000 });
   const r = await p.evaluate((to) => { D.start(); D.bot(2); return D.run(to, 150000); }, to);
   const ok = r.floor >= to;
-  if (!ok) bad++;
+  if (!ok) {
+    bad++;
+    // state for the diagnosis of a stuck bot
+    console.log(JSON.stringify(await p.evaluate(() => { const b = D.G.boss, e = D.GM.exitP; return { state: D.state(), weapon: D.pl.w, ammo: D.pl.am, boss: b && { x: b.x, y: b.y, z: b.z, hp: b.hp, los: b.los }, exit: e && { x: e.x, y: e.y, z: e.z }, awake: D.GM.ents.filter((o) => o.st).map((o) => [o.tp, o.x | 0, o.y, o.z | 0, o.los]) }; })));
+  }
   console.log(`${ok ? 'ok  ' : 'FAIL'} seed ${seed}: floor ${r.floor}, ${r.time} s game time, ${r.kills} kills, stuck ${r.stuck}`);
   await p.close();
 }

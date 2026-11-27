@@ -61,7 +61,7 @@ const eye = (p, x, y, z, r, g) => B(1, p, x, y, z, r, r, r, E, 19, g);
 
 // muzzle positions in the root frame (enemy) and in the camera frame (weapon)
 export const MUZ = [0, [.36, 1.29, -.56], [.1, -.18, -.27], 0, [0, 2.59, -.2]];
-export const WMUZ = [[.13, -.14, -.58], [.09, -.17, -.99], [.1, -.19, -1.05], [.13, -.21, -.99]];
+export const WMUZ = [[.134, -.147, -.54], [.1, -.175, -.89], [.11, -.19, -.93], [.14, -.21, -.88]];
 
 // Enemy. type: 0 crawler, 1 gunner, 2 drone, 3 brute, 4 boss.
 // M: root frame at the feet (drone: at the body centre). e: { t: time s, w: walk phase rad, a: attack 0..1 (1 = just fired),
@@ -294,15 +294,16 @@ function gun(y, g, k, t) {
   }
 }
 
+const WT = [.3, .31, .34];
 // placement for each weapon: x, y, z, recoil kick back, recoil pitch
 const WP = [[.15, -.18, -.36, .05, .25], [.15, -.2, -.42, .1, .35], [.16, -.2, -.4, .06, .15], [.19, -.21, -.4, .12, .3]];
 
 // View-model weapon. type: 0 pistol, 1 shotgun, 2 pulse rifle, 3 launcher.
 // M: camera frame (camera at the origin, looks along -z). k: recoil 0..1 (1 = just fired). b: walk bob phase. t: time.
 export function weapon(type, M, k, b, t) {
-  PASS = 1; TINT = W;
+  PASS = 1; TINT = WT;
   const p = WP[type], g = J(M, p[0] + cos(b) * .008, p[1] + abs(sin(b)) * .012 + k * .02, p[2] + k * p[3], k * p[4], .1);
-  Z = 1.4; gun(type, g, k, t);
+  Z = 1.15; gun(type, g, k, t);
   PASS = 0; Z = 1;
 }
 

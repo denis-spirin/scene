@@ -69,7 +69,7 @@ onwheel = (e) => {
   for (let i = 1; i < 4; i++) { const w = (pl.w + (e.deltaY > 0 ? i : 4 - i)) % 4; if (pl.own[w]) { setW(w); break; } }
 };
 oncontextmenu = (e) => e.preventDefault();
-document.onpointerlockchange = () => { if (!document.pointerLockElement && G.st == 1) { G.st = 4; IN.fire = 0; show(pauseHTML); } };
+document.onpointerlockchange = () => { if (!document.pointerLockElement && G.st == 1 && !(DEBUG && D.auto)) { G.st = 4; IN.fire = 0; show(pauseHTML); } };
 cv.onclick = () => { if (G.st == 1) lock(); };
 
 // ---------- loop with dynamic resolution
@@ -77,7 +77,7 @@ let scale = 1, lt = 0, fr = 0, acc = 0, good = 0;
 function size() { cv.width = innerWidth * scale | 0; cv.height = innerHeight * scale | 0; }
 onresize = size; size();
 title();
-if (DEBUG) debugInit({ start: () => { if (G.time || G.st == 3) newRun(); G.st = 1; show(''); }, choose, title, K, screens, getChoices: () => choices });
+if (DEBUG) debugInit({ start: () => { audioInit(); if (G.time || G.st == 3) newRun(); G.st = 1; show(''); }, choose, title, K, screens, getChoices: () => choices });
 
 function loop(now) {
   requestAnimationFrame(loop);

@@ -22,7 +22,7 @@ export function debugInit(api) {
     // camera: position, yaw, pitch (title state or free view). hold = 1 stops the title camera.
     tp: (x, y, z, yaw = 0, pitch = 0) => { D.hold = 1; Object.assign(R.cam, { x, y, z, yaw, pitch }); },
     // starts a run without pointer lock. floor: jump to that floor.
-    start: (floor) => { api.start(); if (floor) { G.floor = floor; GM.loadFloor(); } },
+    start: (floor) => { D.auto = 1; api.start(); if (floor) { G.floor = floor; GM.loadFloor(); } },
     // moves the player (play state)
     go: (x, z, yaw = pl.yaw, pitch = 0) => Object.assign(pl, { x, z, yaw, pitch, y: 9, vy: 0, gnd: 0 }),
     // n simulation steps without rendering

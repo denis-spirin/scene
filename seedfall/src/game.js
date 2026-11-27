@@ -336,7 +336,7 @@ export function update(dt) {
         if (e.ph < 2) { for (let q = 0; q < 14; q++) bolt(e, 9, 2, T[4], q / 14 * 6.283 + e.ph * .22 + G.t, 1); sfx(16, e.x, e.y, e.z, 1, .6); }
         else { for (let q = -1; q < 2; q++) bolt(e, 15, 3, 30, q * .2); sfx(3, e.x, e.y, e.z); }
       }
-      if (e.hp < e.mh * e.sp) { e.sp -= .25; sfx(21, e.x, e.y, e.z); for (let q = 0; q < 3; q++) spawnEnemy(G.floor > 5 ? 2 : 0, e.x + cos(q * 2.1) * 2.5, e.y, e.z + sin(q * 2.1) * 2.5, 1); }
+      if (e.hp < e.mh * e.sp) { e.sp -= .25; sfx(21, e.x, e.y, e.z); for (let q = 0; q < 6; q++) { const sx = e.x + cos(q * 1.05) * 2.6, sz = e.z + sin(q * 1.05) * 2.6; if (!blk(sx, e.y, sz, .4, .7)) spawnEnemy(G.floor > 5 ? 2 : 0, sx, e.y, sz, 1); } }
     }
     const ml = hypot(mx, mz) || 1, bl = e.tp == 2 ? (blk(e.x + mx / ml * sp * dt, e.y, e.z + mz / ml * sp * dt, r, h) ? 3 : (e.x += mx / ml * sp * dt, e.z += mz / ml * sp * dt, 0)) : move(e, mx / ml * sp * dt, mz / ml * sp * dt, r, h);
     if (bl && e.cht > 0) { e.cht = 0; e.cd = 1; G.shake = max(G.shake, .3); FX.burst(8, e.x + e.cx * r, e.y + 1, e.z + e.cz * r, 4, .5, .05, 3, 2, 1, 0, 10); }
