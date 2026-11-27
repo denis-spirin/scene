@@ -21,7 +21,7 @@ export function P(pr, par, tx, ty, tz, rx, ry, rz, sx, sy, sz, col, mat = 12, gl
   if (CL > .4) { if (++cn % 4) return f; c = [.01, .015, .03]; mat = 19; glow = (sin(cn * 7 + TT * 31) > .85) * 4; sx *= .35; sy *= .35; sz *= .35; }
   else if (CL) { c = c.map((v) => v * (1 - CL * 2)); glow *= 1 - CL * 2; }
   scl(S, f, sx * Z, sy * Z, sz * Z);
-  if (N-- > 0) inst(pr, S, c[0] + HURT, c[1] + HURT, c[2] + HURT, mat, em, .5, 1, glow + HURT * .3, PASS);
+  if (N-- > 0) inst(pr, S, c[0], c[1], c[2], mat, em, .5, 1, glow + HURT * .6, PASS);
   return f;
 }
 // joint frame without a part
@@ -68,6 +68,8 @@ function leg(p, x, y, z, fz, fy, a, b, k, r, o) {
   if (o & 1) B(1, n, 0, 0, 0, r * 2, r * 2, r * 2, D, 13);
   P(o & 4 ? 3 : 0, n, 0, -b / 2, 0, o & 4 ? PI : 0, 0, 0, r, b, r, D, 13);
   if (o & 2) B(2, n, 0, -b * .45, r * k * 1.1, r * .45, b * .75, r * .45, L, 13);
+  // 8: heavy: armoured shin sleeve and a knee plate in the body tint
+  if (o & 8) { B(0, n, 0, -b * .4, 0, r * 1.6, b * .5, r * 1.6, D, 13); B(0, n, 0, -r * .2, -k * r, r * 1.3, r * 1.8, r * .7, 0); }
   return J(n, 0, -b, 0, g - f);
 }
 // Leg from hip (x,z) in the level frame j (at height y above the floor) to the foot at (fx,fz) on the floor + lift fy.
@@ -93,7 +95,7 @@ function crown(p, y, r) {
 const ring = (p, n, y, o, f) => { for (let i = 0; i < n; i++) f(J(p, 0, y, 0, 0, o + i * TAU / n), i); };
 
 // muzzle positions in the root frame (enemy)
-export const MUZ = [0, [.52, 1.4, -.55], [0, -.16, -.31], 0, [0, 2.05, -1.5], 0, [.2, 1.63, -.51], [0, 1.57, -1.44], [0, 1.29, -.43],
+export const MUZ = [0, [.52, 1.4, -.55], [0, -.16, -.31], 0, [0, 2.1, -1.68], 0, [.2, 1.63, -.51], [0, 1.57, -1.44], [0, 1.29, -.43],
   0, 0, [0, 0, -.92], [0, .92, -1.62], [0, 2.9, -.75], 0];
 
 // Enemy. M: root frame at the feet (flying types: at the body centre). e: entity, fields (missing = 0):
@@ -124,9 +126,8 @@ export function enemy(type, M, e) {
 0 0 0  0 9 -30  -4 0 0  20 4 13
 0 0 1  16 4 -4  0 0 -6  6 8 36
 1 6 1  6 6 -39  0 0 0  4 4 4
-0 7 0  0 -9 2  0 0 0  10 1 30
 3 2 0  0 15 19  -6 0 0  4 8 4
-*/'0SQSSSSB4](SYMQSSJ1F1SWnSSSLBR)S^oSSSF8J(S^_VSSF08eeVmSSS*,<8SU4SSS>68(S]5OSS<,5,dWOSSM.0L^YY,SSS,,,aSJUSSS2)F;ScgMSS,0,');
+*/'0SQSSSSB4](SYMQSSJ1F1SWnSSSLBR)S^oSSSF8J(S^_VSSF08eeVmSSS*,<8SU4SSS>68(S]5OSS<,5,dWOSSM.0L^YY,SSS,,,;ScgMSS,0,');
     for (const s of [-1, 1]) q(J(b, s * .07, -.01, -.38, 0, s * (-.25 - k * .5 + a * .5)), /*@mand
 3 2 0  0 0 -8  -16 0 0  6 18 5
 1 6 0  0 0 -17  0 0 0  4 4 4
@@ -166,10 +167,9 @@ export function enemy(type, M, e) {
 2 1 1  6 26 11  0 0 0  4 12 4
 2 7 1  6 32 11  0 0 0  4 1 4
 0 7 0  0 13 13  0 0 0  12 2 1
-2 2 0  -7 33 9  0 0 0  1 16 1
 0 0 0  -16 24 0  0 0 6  12 9 15
 0 0 0  17 25 1  0 0 -6  13 10 16
-*/'0SSSSSS>045^SSSSS///:SYTSSS1/10SdTSSS@8:(SeKPSS>6,(SlRSSS@,90Se^SSS:6.6Yn_SSS,4,gYt_SSS,),aSaaSSS4*):Lu]SSS)8)(ClSSSY417(emTSSM528', .025);
+*/'0SSSSSS>045^SSSSS///:SYTSSS1/10SdTSSS@8:(SeKPSS>6,(SlRSSS@,90Se^SSS:6.6Yn_SSS,4,gYt_SSS,),aSaaSSS4*)(ClSSSY417(emTSSM528', .025);
     h = head(b, 0, .66, -.04, 1);
     q(h, /*@gunh
 0 0 0  0 4 0  0 0 0  24 13 22
@@ -214,13 +214,11 @@ export function enemy(type, M, e) {
 1 6 0  0 0 -21  0 0 0  14 14 10
 0 1 1  20 2 2  0 0 0  16 5 8
 0 0 0  0 14 16  6 0 0  3 14 14
-2 2 1  8 22 8  0 0 0  1 16 1
-1 7 1  8 30 8  0 0 0  2 2 2
 2 7 0  0 -16 2  0 0 0  16 1 16
 0 1 1  5 -16 -8  0 0 0  4 6 12
 2 2 1  5 -16 -21  16 0 0  3 14 3
 2 6 1  5 -16 -29  16 0 0  3 2 3
-*/'1SSSSSSNJP)SZUSSSR@T2SSSSSSR.R(S`EOSS>.8:SSBdSS>0>YSS>SSS6624hUUSSS8-0(SbdYSS+66>[j[SSS)8)f[r[SSS***cSCUSSS8)84XCKSSS,.4>XC>dSS+6+_XC6dSS+*+');
+*/'1SSSSSSNJP)SZUSSSR@T2SSSSSSR.R(S`EOSS>.8:SSBdSS>0>YSS>SSS6624hUUSSS8-0(SbdYSS+66cSCUSSS8)84XCKSSS,.4>XC>dSS+6+_XC6dSS+*+');
     for (const s of [-1, 1]) {
       j = J(b, s * .32, .03, .03, 0, 0, s * sin(T * 1.3) * .1);
       q(j, /*@duct
@@ -297,24 +295,30 @@ export function enemy(type, M, e) {
 */'2SISSSS.<.', .02);
     for (const s of [-1, 1]) P(3, j, s * .07, -.48, 0, PI, 0, s * (.2 + a * .4 + k * .4), .11, .26, .07, K, 13);
   } else if (type == 4) {
-    // OVERSEER: four-legged foundry walker: armoured hull, smelter hopper, caged pulsing core with a bolt ring, rocket pods,
-    // eye head. hp drives the damage: top plates break off below 66 % and 33 %, the core burns brighter.
-    y = 2.15 + cos(w * 2) * .05;
+    // OVERSEER: 20-ton four-legged foundry walker: armoured hull with a skirt, heavy armoured legs on stomp feet, smelter hopper,
+    // caged pulsing core with a bolt ring, rocket pods on shoulder mounts, a big tracking eye in a forward head.
+    // hp drives the damage: top plates break off below 66 % and 33 %, the core burns brighter.
+    y = 2 + cos(w * 2) * .05;
     j = J(M, 0, y, 0);
-    for (let i = 0; i < 4; i++) {
-      const sx = i & 1 ? 1 : -1, sz = i & 2 ? 1 : -1, [fz, fy] = gait(w + ((i & 1) ^ (i >> 1)) * PI, .65, .3);
-      q(legTo(j, sx * .85, sz * .6, sx * 1.4, sz * 1.15 + fz, fy, y, 1.2, 2.9, 1, .22, 3), /*@ofoot
-3 1 0  0 3 0  0 0 0  15 8 15
-*/'3SVSSSS707', .04);
-    }
     TINT = TINT.map((v) => v * .55);
+    for (let i = 0; i < 4; i++) {
+      const sx = i & 1 ? 1 : -1, sz = i & 2 ? 1 : -1, [fz, fy] = gait(w + ((i & 1) ^ (i >> 1)) * PI, .6, .3);
+      q(legTo(j, sx * .8, sz * .55, sx * 1.75, sz * 1.3 + fz, fy, y, 1.4, 2.3, 1, .34, 11), /*@ofoot
+2 2 0  0 3 0  0 0 0  14 8 14
+2 0 0  0 2 0  0 0 0  24 5 24
+0 2 1  7 1 -12  0 4 0  6 4 10
+*/':SVSSSS606*SUSSSS@-@<ZTGSWS.,2', .04);
+    }
     b = J(M, 0, y, 0, a * .04, sin(T * .5) * .05, sin(w) * .03);
     sig(O, 3);
     q(b, /*@boss
 0 1 0  0 -6 0  0 0 0  46 12 42
-0 5 0  0 -13 0  0 0 0  38 4 34
-3 1 0  0 -18 2  32 0 0  16 12 16
-1 6 0  0 -24 2  0 0 0  5 4 5
+0 0 0  0 -11 -23  5 0 0  36 20 3
+0 0 0  0 -11 23  -5 0 0  36 20 3
+0 0 1  25 -11 0  0 0 5  3 20 32
+0 0 1  20 -11 -19  5 -8 0  14 20 3
+0 0 1  20 -11 19  -5 8 0  14 20 3
+0 1 1  22 13 2  0 0 0  12 6 16
 0 1 0  0 4 0  0 0 0  42 18 38
 0 3 0  0 -1 0  0 0 0  48 3 44
 0 0 1  24 1 0  0 0 -3  4 18 36
@@ -325,10 +329,8 @@ export function enemy(type, M, e) {
 0 0 1  23 7 15  0 0 -6  14 4 14
 2 1 1  13 22 16  2 0 0  5 24 5
 2 7 1  13 34 18  2 0 0  5 1 5
-1 1 1  21 -4 -15  0 0 0  13 13 13
-1 1 1  21 -4 15  0 0 0  13 13 13
 0 10 0  0 -2 -22  0 0 0  30 3 1
-*/'0SMSSSSV4RPSFSSSSN,J3SAUtSS848YS;USSS-,-0SWSSSSR:N@SRSSSSX+T,lTSSSP,:L(S]?MSSN04(S]hYSSN042SaSSSSD,D,kZDSSM6,6,kZcSSM6,66ajdUSS-@-gavfUSS-)-5iODSSS5555iOcSSS555ySQ=SSSF+)', .04);
+*/'0SMSSSSV4R(SH<XSSL<+(SHkNSSL<+,mHSSSX+<H,hH@XKS6<+,hHgN[S6<+4jaUSSS4.80SWSSSSR:N@SRSSSSX+T,lTSSSP,:L(S]?MSSN04(S]hYSSN042SaSSSSD,D,kZDSSM6,6,kZcSSM6,66ajdUSS-@-gavfUSS-)-ySQ=SSSF+)', .04);
     if (hp > .66) q(b, /*@bplate1
 0 0 1  13 15 -11  -3 0 -4  18 3 20
 */',acHPSO:+<', .04);
@@ -336,7 +338,7 @@ export function enemy(type, M, e) {
 0 0 1  13 15 11  3 0 -4  18 3 20
 */',ac_VSO:+<', .04);
     h = J(b, 0, .55, 0, 0, T * .3);
-    sig(O, 2.5 + sin(T * 3) * .8 + (1 - hp) * 4 + a * 3);
+    sig(O, 1.8 + sin(T * 3) * .5 + (1 - hp) * 3 + a * 3);
     q(h, /*@cage
 2 1 0  0 22 0  0 0 0  24 3 24
 3 0 0  0 25 0  0 0 0  16 5 16
@@ -350,24 +352,24 @@ export function enemy(type, M, e) {
     ring(h, 8, .06, T, (f) => q(f, /*@stud
 1 6 0  0 0 -33  0 0 0  6 5 6
 */'YSS2SSS.-.', .02));
-    for (const s of [-1, 1]) q(J(b, s * .92, .68, .1 + a * .12, -.15 - k * .25), /*@pod
+    for (const s of [-1, 1]) q(J(b, s * .98, .7, .1 + a * .12, -.15 - k * .25), /*@pod
 0 0 0  0 0 0  0 0 0  20 22 34
 0 2 0  0 0 -17  0 0 0  18 20 2
 1 6 1  4 4 -17  0 0 0  6 6 3
 1 6 1  4 -4 -17  0 0 0  6 6 3
 0 1 0  0 -13 4  0 0 0  10 6 20
 */'(SSSSSS<>J8SSBSSS:<*^WWBSSS..+^WOBSSS..+0SFWSSS2.<', .02);
-    sig(R, 5 + k * 6 + a * 4);
-    q(head(b, 0, -.1, -1, .6), /*@bhead
+    sig(R, 3 + k * 6 + a * 4);
+    q(head(b, 0, .1, -1.05, .6), /*@bhead
 0 0 0  0 0 -6  0 0 0  30 18 22
 0 2 0  0 -1 -17  0 0 0  26 14 2
 0 0 0  0 9 -10  -4 0 0  32 5 18
 0 0 1  16 -2 -6  0 0 -2  4 16 20
 1 6 1  10 4 -18  0 0 0  4 4 2
 3 1 1  9 -11 -14  30 0 0  5 12 5
-0 7 0  0 -6 -18  0 0 0  14 2 1
 1 6 0  0 0 -18  0 0 0  13 13 7
-*/'(SSMSSSF:>8SRBSSSB6*(S]IOSSH-:,dQMSSQ,8<^^WASSS,,*7]HErSS-4-aSMASSS6*)YSSASSS55/', .025);
+2 2 0  0 0 -17  16 0 0  17 3 17
+*/'(SSMSSSF:>8SRBSSSB6*(S]IOSSH-:,dQMSSQ,8<^^WASSS,,*7]HErSS-4-YSSASSS55/:SSBdSS9+9', .035);
   } else if (type == 5) {
     // bomber: skittering mine on stubby legs: hazard band, detonator studs, a red beacon that flashes with k; it swells
     p = w * 3; y = .32 + abs(sin(p)) * .02;
@@ -421,17 +423,22 @@ export function enemy(type, M, e) {
 0 0 1  20 15 -9  4 0 0  6 6 18
 1 1 1  22 10 -18  0 0 0  6 6 6
 0 1 1  25 10 -25  0 0 0  5 5 14
-0 0 1  28 5 -32  0 0 0  4 60 6
-0 6 1  26 5 -34  0 0 0  1 52 1
-0 1 0  0 35 -32  0 0 0  56 4 6
-0 1 0  0 -25 -32  0 0 0  56 4 6
-1 6 1  28 36 -33  0 0 0  6 6 6
-1 6 1  28 -26 -33  0 0 0  6 6 6
-0 0 0  0 38 -32  0 0 0  16 4 8
+0 2 1  28 5 -32  0 0 0  8 66 9
+0 6 1  28 5 -37  0 0 0  2 50 1
+0 2 0  0 36 -32  0 0 0  64 6 9
+0 2 0  0 -26 -32  0 0 0  64 6 9
+2 1 1  28 36 -36  16 0 0  12 6 12
+2 1 1  28 -26 -36  16 0 0  12 6 12
+1 6 1  28 36 -39  0 0 0  6 6 3
+1 6 1  28 -26 -39  0 0 0  6 6 3
+0 7 1  0 5 -32  0 0 8  2 76 1
+0 7 1  14 5 -32  0 0 8  2 40 1
+0 7 1  -14 5 -32  0 0 8  2 40 1
+0 0 0  0 39 -32  0 0 0  20 5 11
 0 1 0  10 36 0  0 0 0  6 8 6
 0 0 0  10 40 -3  0 0 0  8 5 14
 2 2 0  10 40 -16  16 0 0  3 14 3
-*/'0SSTSSSB040ScUSSSD8:(SdMQSSF6,,ejTSSO4085cfRSSS000PSe`SSS<6._YeddSS.+.(SmSSSS:,6,hcJWSS..:5j^ASSS...4m^:SSS--6,pX3SSS,e.]nX1SSS)])0Sw3SSSa,.0S:3SSSa,.^px2SSS...^p92SSS...(Sz3SSS8,00^xSSSS.0.(^|PSSS0-6:^|CdSS+6+', .02);
+*/'0SSTSSSB040ScUSSSD8:(SdMQSSF6,,ejTSSO4085cfRSSS000PSe`SSS<6._YeddSS.+.(SmSSSS:,6,hcJWSS..:5j^ASSS...4m^:SSS--6<pX3SSS0k1]pX.SSS*Z)8Sx3SSSi.18S93SSSi.16px/dSS4.46p9/dSS4.4^px,SSS..+^p9,SSS..+eSX3SS[*u)ebX3SS[*P)eEX3SS[*P)(S{3SSS<-30^xSSSS.0.(^|PSSS0-6:^|CdSS+6+', .02);
     h = head(b, 0, .58, -.04, .7);
     q(h, /*@shh
 1 0 0  0 4 0  0 0 0  22 16 22
@@ -501,10 +508,8 @@ export function enemy(type, M, e) {
 2 10 0  0 12 13  0 0 16  15 3 15
 0 1 1  9 13 -4  0 0 0  3 14 14
 1 6 1  10 4 -19  0 0 0  3 3 2
-2 2 0  -14 16 10  0 0 0  1 22 1
-1 6 0  -14 27 10  0 0 0  2 2 2
 0 7 1  21 -1 -8  0 0 0  1 3 8
-*/'0SSSSSSP4J(SZSSSSL+F,iRSSSO+4H(SUAMSSJ2+2S`aSSd6B6{S`aSSd7+74]aOSSS+66^^W@SSS++*:Ed^SSS)>)YEo^SSS***eiRKSSS)+0', .02);
+*/'0SSSSSSP4J(SZSSSSL+F,iRSSSO+4H(SUAMSSJ2+2S`aSSd6B6{S`aSSd7+74]aOSSS+66^^W@SSS++*eiRKSSS)+0', .02);
     j = J(J(b, 0, .28, -.08, -.55), 0, -a * .18, 0);
     q(j, /*@tube
 2 1 0  0 15 0  0 0 0  14 36 14
@@ -606,12 +611,11 @@ export function enemy(type, M, e) {
 0 0 1  22 0 2  0 0 0  4 26 26
 2 2 0  0 0 -20  16 0 0  28 8 28
 1 6 0  0 0 -22  0 0 0  17 17 8
-0 0 0  0 26 6  -4 0 0  3 14 22
 2 7 0  0 0 22  16 0 0  20 4 20
 3 1 0  0 -28 0  32 0 0  10 18 10
 1 6 0  0 -37 0  0 0 0  4 4 4
-*/'1SSSSSSTTT)S[WPSSVFT)SIVSSSP>PBSRSSSSX-X,jSUSSS,BB:SS?dSSD0DYSS=SSS990(SnYOSS+6>cSSjdSS<,<3S7StSS2:2YS.SSSS,,,', .03);
-    B(1, b, 0, 0, -.6, .12, .12, .05, W, 19, 8 + k * 8);
+*/'1SSSSSSTTT)S[WPSSVFT)SIVSSSP>PBSRSSSSX-X,jSUSSS,BB:SS?dSSD0DYSS=SSS990cSSjdSS<,<3S7StSS2:2YS.SSSS,,,', .03);
+    B(1, b, 0, 0, -.6, .12, .12, .05, W, 19, 4 + k * 6);
     ring(J(b, 0, 0, 0, .35, T * .4), 10, 0, 0, (f, i) => {
       q(f, /*@wseg
 0 0 0  0 0 -36  0 0 0  17 3 5
@@ -636,10 +640,10 @@ export function enemy(type, M, e) {
     j = J(M, 0, y, 0);
     for (let i = 0; i < 8; i++) {
       const s = i & 1 ? 1 : -1, r = (i >> 1) - 1.5, [fz, fy] = gait(w + ((i + (i >> 1)) & 1) * PI, .65, .25);
-      legTo(j, s * .5, r * .36 - .25, s * (1.55 + k * .2), r * .75 - .2 + fz, fy, y, 1, 1.45, 1, .14, 5);
+      legTo(j, s * .5, r * .36 - .25, s * (1.55 + k * .2), r * .75 - .2 + fz, fy, y, 1, 1.45, 1, .17, 13);
     }
     b = J(M, 0, y, 0, k * .1 - a * .1, 0, sin(w) * .03);
-    sig([.6, 1, .15], 2.5 + sin(T * 2) * .5 + k * 4);
+    sig(G, 1 + k * 2.5);
     q(b, /*@mat
 1 1 0  0 0 -8  0 0 0  26 18 30
 1 0 0  0 4 -9  0 0 0  24 12 26
@@ -656,10 +660,8 @@ export function enemy(type, M, e) {
 1 6 1  14 4 34  0 0 0  8 8 8
 2 1 0  0 22 28  6 0 0  5 14 5
 2 1 1  6 21 24  5 0 -3  5 12 5
-1 6 0  0 28 32  0 0 0  5 5 5
-1 6 1  7 26 27  0 0 0  4 4 4
 3 1 0  0 0 42  22 0 0  8 10 8
-*/'1SSKSSSB:F)SWJSSS@4B(S[EPSS<+2(S[MSSS>+22STUdSS404rSXjQSSPFV(Sf`NSSD+4(ShjSSSF+4(SetYSSB+45dWjSSS,>F^eYbSSS111^fUlSSS222^bWvSSS0002SjpYSS-6-6YilXSP-4-YSptSSS---^ZnoSSS,,,3SS~jSS020', .05);
+*/'1SSKSSSB:F)SWJSSS@4B(S[EPSS<+2(S[MSSS>+22STUdSS404rSXjQSSPFV(Sf`NSSD+4(ShjSSSF+4(SetYSSB+45dWjSSS,>F^eYbSSS111^fUlSSS222^bWvSSS0002SjpYSS-6-6YilXSP-4-3SS~jSS020', .05);
     h = head(b, 0, .05, -1.15, .5);
     q(h, /*@math
 0 2 0  0 0 -6  0 0 0  30 18 24
@@ -691,16 +693,13 @@ export function enemy(type, M, e) {
 2 2 1  6 41 0  0 0 2  1 10 1
 2 3 0  0 -1 0  0 0 0  34 3 34
 2 3 0  0 27 0  0 0 0  32 3 32
-2 2 1  19 -43 33  16 5 0  3 24 3
-2 2 1  38 -43 0  16 16 0  3 24 3
-2 2 1  19 -43 -33  16 27 0  3 24 3
 2 1 0  0 -35 0  0 0 0  26 2 26
 2 1 0  0 -18 0  0 0 0  26 2 26
 0 7 1  10 -12 0  0 0 0  1 16 2
 0 7 0  0 -12 10  0 0 0  2 16 1
 0 7 0  0 -12 -10  0 0 0  2 16 1
 2 1 0  0 5 0  0 0 0  8 20 8
-*/'2S)SSSSi.iBS-SSSSc*ccS*SSSSj*j2SASSSS<M<2StSSSS<4<RS8SSSS@6@*SySSSSF.F3S~SSSS>.>>Y}SSSU)2)BSRSSSSJ+JBSoSSSSH+H>g(udXS+@+>z(SddS+@+>g(2doS+@+2S0SSSSB*B2SASSSSB*Be^GSSSS)8*aSG^SSS*8)aSGISSS*8)2SXSSSS0<0', .05);
+*/'2S)SSSSi.iBS-SSSSc*ccS*SSSSj*j2SASSSS<M<2StSSSS<4<RS8SSSS@6@*SySSSSF.F3S~SSSS>.>>Y}SSSU)2)BSRSSSSJ+JBSoSSSSH+H2S0SSSSB*B2SASSSSB*Be^GSSSS)8*aSG^SSS*8)aSGISSS*8)2SXSSSS0<0', .05);
     ring(M, 12, 1.8, T * .4, (f) => q(f, /*@cseg
 0 0 0  0 0 -36  0 0 0  17 8 7
 */'(SS/SSS90/', .02));
@@ -724,7 +723,7 @@ export function enemy(type, M, e) {
 0 1 0  0 40 -4  0 0 0  8 74 3
 0 6 0  0 40 4  0 0 0  4 68 1
 */'(S|SSSSNy.0S|OSSS0s+XS|WSSS,m)', .02));
-    B(1, M, 0, 2.9, 0, 1, 1 + sin(T * 5) * .04, 1, [1, .55, .45], 19, 3 + k * 9);
+    B(1, M, 0, 2.9, 0, 1, 1 + sin(T * 5) * .04, 1, [1, .55, .45], 19, 2.5 + k * 4);
   } else {
     // pylon: shield generator: tripod base, column, floating crystal emitter; dims with its health
     const g = (1.5 + sin(T * 4) * .3) * (.2 + .8 * hp);
@@ -733,8 +732,6 @@ export function enemy(type, M, e) {
 2 1 0  0 -27 0  0 0 0  13 7 13
 0 0 0  0 -27 9  2 0 0  4 4 15
 0 0 1  7 -27 -4  2 21 0  4 4 15
-1 1 0  0 -29 15  0 0 0  5 3 5
-1 1 1  13 -29 -7  0 0 0  5 3 5
 2 1 0  0 1 0  0 0 0  6 48 6
 0 0 0  0 -10 0  0 0 0  8 11 8
 0 0 0  0 10 0  0 0 0  7 7 7
@@ -742,7 +739,7 @@ export function enemy(type, M, e) {
 2 3 0  0 25 0  0 0 0  9 2 9
 0 0 0  0 28 4  5 0 0  2 9 2
 0 0 1  3 28 -2  5 21 0  2 9 2
-*/'2S8SSSS5/5(S8]USS,,7,Z8OUiS,,71S6cSSS-+-5a6LSSS-+-2STSSSS.X.(SISSSS030(S^SSSS///]WISSSS)1*BSmSSSS1*1(SpWXSS*1*,VpQXiS*1*', .03);
+*/'2S8SSSS5/5(S8]USS,,7,Z8OUiS,,72STSSSS.X.(SISSSS030(S^SSSS///]WISSSS)1*BSmSSSS1*1(SpWXSS*1*,VpQXiS*1*', .03);
     sig(C, g * 3);
     h = J(M, 0, 1.98 + sin(T * 2) * .04, 0, 0, T);
     q(h, /*@cry

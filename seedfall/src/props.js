@@ -30,7 +30,6 @@ function hand(f, m) {
 2 5 0  1 -6 -6  -16 16  3 8 3
 1 5 0  -3 2 -6  0 0  4 4 4
 1 5 0  -3 -2 -6  0 0  4 4 4
-1 5 0  -3 -6 -6  0 0  3 3 3
 2 5 0  -4 2 -3  16 0  4 6 4
 2 5 0  -4 -2 -3  16 0  4 6 4
 2 5 0  -4 -6 -3  16 0  3 5 3
@@ -40,14 +39,13 @@ function hand(f, m) {
 2 5 0  -4 7 0  16 -1  4 8 4
 2 5 0  -4 8 -6  15 0  3 6 3
 0 6 0  7 1 -2  0 0  2 12 9
-*/'PXTRSS,76RTQYSS15-RTUMCd,1,RTQMCd,1,RTMMCd+0+QPUMSS,,,QPQMSS,,,QPMMSS+++ROUPdS,.,ROQPdS,.,ROMPdS+-+RVZJdU+/+RTYFWS+,+QPXWSS./.ROZSdR,0,RO[McS+.+XZTQSS*41', .005, m);
-  q(J(f, m * .014, -.05, .04, 2.16, m * .39), /*@arm
+*/'PXTRSS,76RTQYSS15-RTUMCd,1,RTQMCd,1,RTMMCd+0+QPUMSS,,,QPQMSS,,,ROUPdS,.,ROQPdS,.,ROMPdS+-+RVZJdU+/+RTYFWS+,+QPXWSS./.ROZSdR,0,RO[McS+.+XZTQSS*41', .005, m);
+  q(J(f, m * .014, -.05, .04, 2.16, m > 0 ? .39 : -1.25), /*@arm
 2 6 0  0 0 0  0 0  13 8 12
 2 2 0  0 5 0  0 0  14 2 13
 2 10 0  0 40 0  0 0  14 80 13
 0 6 0  0 30 -7  0 0  10 40 2
-0 8 0  0 30 -8  0 0  2 24 1
-*/'ZSSSSS504:SXSSS6*5{S|SSS6y5XSrLSS2P*iSrKSS*@)', .005, m);
+*/'ZSSSSS504:SXSSS6*5{S|SSS6y5XSrLSS2P*', .005, m);
 }
 
 
@@ -221,7 +219,7 @@ function gun(y, g, k, t, c) {
 
 // 17 values for each weapon: placement in the camera frame (x, y, z, yaw), recoil kick back and pitch, muzzle y and z in the gun frame,
 // body paint (palette 0), accent colour (palette 3), left hand y, z and tilt on the frame that gun() returns
-const WP = [...'<8ND,60;789yK0(((<=Z<0F0[<;6o0--CF<<X<,4/O`cg2U`-7F=>X:2A1P:<4oU0)@<;<Z82</j467<Z<,5F<<X<+0/M45:oN7-3F'].map((c, i) => (c.charCodeAt() - 40 - (c > '\\')) * (49286 >> i % 17 & 1 ? -.01 : .01));
+const WP = [...'<6ND,60;789yK0(((;:Z<0F0[<;6o0--CF;9X<,4/O`cg2U`-7F@;X:2A/H:<4oU0);<:9Z82</j467<Z<,5F;9X<+0/M45:oN7-3F'].map((c, i) => (c.charCodeAt() - 40 - (c > '\\')) * (49286 >> i % 17 & 1 ? -.01 : .01));
 const T1 = m4();
 // muzzle in the camera frame for a gun pose
 const muz = (p, x = p[0], y = p[1], z = p[2], a = 0, b = p[3], c = 0) => { trs(T1, ID, x, y, z, a, b, c); trs(T1, T1, 0, p[6], p[7]); return [T1[12], T1[13], T1[14]]; };
@@ -234,9 +232,12 @@ export function weapon(type, M, k, b, t, { c = 0, sx = 0, sy = 0, m = 0, z = 0 }
   const p = WP.slice(type * 17), s = sin(m * PI), r = sin(k * k * 2.6),
     x = p[0] * (1 - z) + sin(b) * .01 - sx * .3, y = p[1] - z * .09 - abs(sin(b)) * .012 + sin(t * 1.7) * .003 + r * .01 - sy * .3 - s * .06,
     w = p[2] + r * p[4], a = r * p[5] + sin(t * 1.7 - .6) * .01 - sy - s * .3, u = p[3] * (1 - z) + sx, v = sin(b) * .03 + s * .2;
-  setup(1, p.slice(8, 11));
   WMUZ[type] = muz(p, x, y, w, a, u, v);
-  const g = J(M, x, y, w, a, u, v), f = gun(type, g, r, t, c);
+  const g = J(M, x, y, w, a, u, v);
+  // the launcher is drawn at .8 scale (WP holds its scaled muzzle and hand offsets); the hands stay at full size
+  setup(1, p.slice(8, 11), type == 3 ? .8 : 1);
+  const f = gun(type, g, r, t, c);
+  setup(1);
   hand(J(g, 0, 0, 0, -.295), 1);
   // melee: the left fist with a short blade swings in from the left and back; else the left hand holds the fore-grip
   if (m) {
@@ -251,8 +252,8 @@ export function weapon(type, M, k, b, t, { c = 0, sx = 0, sy = 0, m = 0, z = 0 }
 }
 
 // Item of a pickup or of a shop hologram in the hover frame h. c: colour.
-function item(y, h, t, n, c) {
-  V(c, 3);
+function item(y, h, t, n, c, g = 1.6) {
+  V(c, g);
   if (y == 'hp') {
     if (n == 1) q(h, /*@shard
 3 3 0  0 7 0  0 0  12 14 12
@@ -297,9 +298,7 @@ function item(y, h, t, n, c) {
 0 9 0  0 12 0  0 0  36 2 10
 0 3 1  4 0 -5  0 0  3 16 1
 0 3 1  12 0 -5  0 0  3 16 1
-0 3 1  4 0 5  0 0  3 16 1
-0 3 1  12 0 5  0 0  3 16 1
-*/'0SSSSSJ>1qS`SSSL*2DWSNSS+8)D`SNSS+8)DWSXSS+8)D`SXSS+8)');
+*/'0SSSSSJ>1qS`SSSL*2DWSNSS+8)D`SNSS+8)');
   } else if (y == 'w') {
     setup(0, WP.slice(n * 17 + 8, n * 17 + 11), 1.7);
     gun(n, J(h, 0, -.05, -(WP[n * 17 + 7] / 2 + .05)), 0, t, 0);
@@ -316,7 +315,7 @@ function item(y, h, t, n, c) {
 1 3 0  0 0 32  0 0  4 4 4
 1 3 0  0 0 -32  0 0  4 4 4
 */'EtSSSS,,,ASStSS,,,ASS3SS,,,');
-    B(2, h, 0, 2.2, 0, .02, 4, .02, c, 19, 3);
+    B(2, h, 0, 2.2, 0, .02, 4, .02, c, 19, 1.2);
   } else if (y == 'cell') q(h, /*@cell
 2 3 0  0 0 0  0 0  12 26 12
 2 1 0  0 15 0  0 0  18 4 18
@@ -339,8 +338,7 @@ function item(y, h, t, n, c) {
 */'udSdSS+P+udSCSS+P+0SiSSSL+L0S>SSSL+L');
   } else q(h, /*@crate
 0 3 0  0 0 0  0 0  30 20 20
-0 2 0  0 10 0  0 0  32 2 22
-*/'@SSSSSF<<8S^SSSH*>');
+*/'@SSSSSF<<');
 }
 
 // grenade (pickup, in flight): olive body, hazard band, fuse with a blinking light. Frame at its centre.
@@ -366,7 +364,7 @@ export function pickup(type, M, t, n) {
   const c = type == 'a' ? AC[n - 1] : type == 'w' ? AC[[0, 0, 1, 2, 3, 1][n]] : PCOL[type] || Y, sm = type == 'hp' && n == 1;
   if (!sm) {
     // shared projector base: dark disc, glowing ring, four emitter prongs
-    V(c, 4 + sin(t * 4));
+    V(c, 3 + sin(t * 4));
     q(M, /*@base
 2 2 0  0 3 0  0 0  56 6 56
 2 1 0  0 6 0  0 0  40 2 40
@@ -475,7 +473,7 @@ export function prop(kind, M, t, o = {}) {
 2 3 0  0 39 0  0 0  12 1 12
 */'XSfSSS8L8u[f[SS*L*u[fKSS*L*qSySSS<*<8SUSSS>,>BS{SSS4)4', .025);
     B(0, M, 0, .7, -.205, .26, .16, .01, u ? K : c, 18, 0, !u * 2);
-    if (!u) { setup(0, c); item(['hp', 'box', 'up'][o.n || 0], J(M, 0, 1.35 + sin(t * 2) * .04, 0, 0, t), t, 0, c); }
+    if (!u) { setup(0, c); item(['hp', 'box', 'up'][o.n || 0], J(M, 0, 1.35 + sin(t * 2) * .04, 0, 0, t), t, 0, c, 1); }
   } else if (kind == 'pad') {
     q(M, /*@pad
 0 2 0  0 2 0  0 0  75 3 75
