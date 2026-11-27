@@ -43,12 +43,26 @@ export function debugInit(api) {
       return { floor: G.floor, st: G.st, steps: n, time: G.time | 0, kills: G.kills, hp: pl.hp | 0, stuck, ents: GM.ents.length, log };
     },
     state: () => ({ st: G.st, floor: G.floor, hp: pl.hp, ar: pl.ar, x: pl.x, y: pl.y, z: pl.z, key: pl.key, ents: GM.ents.length, awake: GM.ents.filter((e) => e.st).length, picks: GM.picks.length, shots: GM.shots.length, msg: G.msg, lights: L.lights.length, rooms: L.rooms.length }),
+    // Test fixtures for systems that the generator of this copy may not make: shop, chest, pad, hazards, arena, scrap.
+    mock: () => {
+      const x = L.sx, y = L.sy, z = L.sz;
+      [0, 1, 2].map((n) => GM.objs.push({ t: 'shop', n, x: x + 2, y, z: z - 1.5 + n * 1.5, o: 0, c: 10 }));
+      GM.objs.push({ t: 'chest', x: x - 2, y, z, o: 0 });
+      L.pads.push({ x, y, z: z + 2, vx: 0, vy: 9, vz: 3 });
+      L.haz.push({ t: 0, x: x - 2, y: y + .6, z: z - 2, x1: x + 2, z1: z - 2, per: 3, ph: 0 }, { t: 1, x: x - 2, y, z: z + 2, per: 3, ph: 1 });
+      for (const r of L.rooms) if (!r.k) {
+        r.k = 1; r.pts = [];
+        while (r.pts.length < 12) { const p = { x: r.x + 1.5 + Math.random() * (r.w - 3), y: r.y, z: r.z + 1.5 + Math.random() * (r.h - 3) }; if (LV.fh(p.x, p.z) == r.y) r.pts.push(p); }
+        break;
+      }
+      pl.sc = 500;
+    },
     // called before each update: the bot sets the inputs
     pre: (dt) => {
       if (!bot || G.st != 1) return;
       // target: key, then exit (boss floors: the boss, then the exit)
       // target: the objective of the floor (key, power cell, hive, boss), then the exit
-      const tg = GM.exitOpen() ? GM.exitP : G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP;
+      const tg = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP);
       if ((bt -= dt) < 0) { bt = .4; flood((tg.z | 0) * W + (tg.x | 0), BD); }
       const ci = (pl.z | 0) * W + (pl.x | 0);
       let mx = tg.x - pl.x, mz = tg.z - pl.z;

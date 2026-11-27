@@ -10,8 +10,8 @@ flat out float vM;
 void main() {
   vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
   vec3 p;
-  if (aB.w < .5) p = aA.xyz + (uR * c.x + uU * c.y) * aA.w;
-  else if (aB.w < 1.5) {
+  if (aB.w < .5 || aB.w > 4.5 || aB.w == 3.) p = aA.xyz + (uR * c.x + uU * c.y) * aA.w;
+  else if (aB.w < 1.5 || aB.w == 4.) {
     vec3 n = aB.xyz, t = normalize(cross(n, abs(n.y) > .9 ? vec3(1, 0, 0) : vec3(0, 1, 0)));
     p = aA.xyz + n * .012 + (t * c.x + cross(n, t) * c.y) * aA.w;
   } else {

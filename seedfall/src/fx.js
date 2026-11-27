@@ -1,13 +1,13 @@
 // Effects: particles, tracer beams, decals, light flashes, debris.
 import * as R from './render.js';
 import { fh } from './level.js';
-import { m4, trs, scl } from './math.js';
+import { m4, trs, scl, mul } from './math.js';
 import { ID } from './models.js';
 
 const MP = 1500, ST = 14, pd = new Float32Array(MP * ST), rnd = Math.random, M = m4();
-let pc = 0, beams = [], decs = [], fls = [], gibs = [];
+let pc = 0, beams = [], decs = [], fls = [], gibs = [], rings = [], wrecks = [];
 
-export function clear() { pd.fill(0); beams = []; decs = []; fls = []; gibs = []; }
+export function clear() { pd.fill(0); beams = []; decs = []; fls = []; gibs = []; rings = []; wrecks = []; }
 
 // a: 0 = additive, else alpha. grav > 0: falls and bounces. grav <= 0: floats with drag.
 export function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a = 0, grav = 0) {
@@ -33,6 +33,27 @@ export function boom(x, y, z, r) {
   flash(x, y, z, r * 2.4, 3.6, 1.5, .4, .4);
   const f = fh(x, z);
   if (y - f < 1.5 && f < 90) decal(x, f, z, 0, 1, 0, r * .6);
+}
+// ring on the floor that grows to radius r
+export function ring(x, y, z, r, cr, cg, cb) { rings.push([x, y, z, r, cr, cg, cb, .45]); }
+// lightning: a chain of short beams with random offsets
+export function arc(ax, ay, az, bx, by, bz) {
+  let px = ax, py = ay, pz = az;
+  for (let i = 1; i < 6; i++) {
+    const f = i / 5, j = i < 5 ? .4 : 0, x = ax + (bx - ax) * f + (rnd() - .5) * j, y = ay + (by - ay) * f + (rnd() - .5) * j, z = az + (bz - az) * f + (rnd() - .5) * j;
+    beam(px, py, pz, x, y, z, .022, 1.2, 2.2, 4.5, .09); px = x; py = y; pz = z;
+  }
+  flash(bx, by, bz, 3, .5, 1, 2, .08);
+}
+// Turns the parts of a model into debris. fn draws the model (it is not shown); (x,y,z) is the centre of the blast.
+export function wreck(fn, x, y, z) {
+  if (!R.grab) return gib(8, x, y, z, [.5, .5, .55]);
+  for (const rec of R.grab(fn)) {
+    const m = rec.slice(1, 17), dx = m[12] - x, dy = m[13] - y, dz = m[14] - z, l = Math.hypot(dx, dy, dz) + .3;
+    m[12] = m[13] = m[14] = 0; rec[24] *= .12;
+    wrecks.push({ rec, m, x: x + dx, y: y + dy, z: z + dz, vx: dx / l * 4 + rnd() * 3 - 1.5, vy: 2 + rnd() * 4 + dy / l * 2, vz: dz / l * 4 + rnd() * 3 - 1.5, a: 0, w: rnd() * 14 - 7, l: 5 + rnd() * 3, r: Math.max(.04, Math.min(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10])) / 2) });
+    if (wrecks.length > 150) wrecks.shift();
+  }
 }
 // wall impact
 export function hit(x, y, z, nx, ny, nz, r, g, b) {
@@ -63,6 +84,21 @@ export function step(dt) {
   fls = fls.filter((l) => {
     const f = l[7] / l[8]; R.light(l[0], l[1], l[2], l[3], l[4] * f, l[5] * f, l[6] * f, 1);
     return (l[7] -= dt) > 0;
+  });
+  rings = rings.filter((g) => {
+    const f = g[7] / .45; R.part(g[0], g[1], g[2], g[3] * (1 - f) + .1, g[4] * f, g[5] * f, g[6] * f, 0, 0, 1, 0, 4);
+    return (g[7] -= dt) > 0;
+  });
+  wrecks = wrecks.filter((g) => {
+    g.vy -= 20 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
+    const f = fh(g.x, g.z);
+    if (f > g.y + .4) { g.x -= g.vx * dt; g.z -= g.vz * dt; g.vx *= -.4; g.vz *= -.4; }
+    else if (g.y < f + g.r) { g.y = f + g.r; g.vy *= -.3; g.vx *= .6; g.vz *= .6; g.w *= .5; if (g.vy < 1.2) g.vy = g.w = 0; }
+    g.a += g.w * dt;
+    if (g.l < 1) g.y -= dt * .25;
+    g.rec.set(mul(M, trs(M, ID, g.x, g.y, g.z, g.a * .7, g.a, 0), g.m), 1);
+    R.put(g.rec);
+    return (g.l -= dt) > 0;
   });
   gibs = gibs.filter((g) => {
     g.vy -= 20 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
