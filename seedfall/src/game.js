@@ -91,7 +91,8 @@ export function vert(o, dt, r, h) {
   let land = 0;
   o.vy -= 21 * dt; o.y += o.vy * dt;
   if (o.y <= g || was && o.vy <= 0 && o.y - g < .35) { if (!was) land = -o.vy; o.y = g; o.vy = 0; o.gnd = 1; } else o.gnd = 0;
-  const c = min(ch(o.x - r, o.z - r), ch(o.x + r, o.z - r), ch(o.x - r, o.z + r), ch(o.x + r, o.z + r));
+  // ceiling: only above open cells (a corner of a large entity can be in a wall cell)
+  const cc = (x, z) => { const c = ch(x, z); return c > fh(x, z) ? c : 1e9; }, c = min(cc(o.x - r, o.z - r), cc(o.x + r, o.z - r), cc(o.x - r, o.z + r), cc(o.x + r, o.z + r));
   if (o.y + h > c) { o.y = c - h; if (o.vy > 0) o.vy = 0; }
   return land;
 }
@@ -345,6 +346,7 @@ export function update(dt) {
   });
   for (const e of ents) {
     e.sl -= dt;
+    if (e.y < pl.ls[1] - 20) hurt(e, 1e5, e.x, e.y, e.z, 2);   // fell into a pit
     if (e.kx || e.kz) { if (ET[e.tp][1]) move(e, e.kx * dt, e.kz * dt, er(e), eh(e)); e.kx *= 1 - min(1, dt * 8); e.kz *= 1 - min(1, dt * 8); }
     if (e.bn > 0) {
       e.bn -= dt; FX.spawn(e.x, e.y + eh(e) * rnd(), e.z, rnd() - .5, 1.5, rnd() - .5, .4, .12, 3, 1.2, .2);

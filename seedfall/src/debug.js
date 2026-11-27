@@ -62,6 +62,7 @@ export function debugInit(api) {
     // called before each update: the bot sets the inputs
     pre: (dt) => {
       if (!bot || G.st != 1) return;
+      L.pads.length = 0;   // the bot walks: a jump pad on its path throws it back each time
       // target: key, then exit (boss floors: the boss, then the exit)
       // target: the objective of the floor (key, power cell, hive, boss), then the exit
       const tg = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss && G.boss.im && GM.ents.find((o) => o.tp == 14) || G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP);
