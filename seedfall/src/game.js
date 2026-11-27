@@ -65,7 +65,7 @@ export function loadFloor() {
 // The exit opens when the objective of the floor is complete.
 export const exitOpen = () => L.boss ? !G.boss : [pl.key, pl.cells > 2, !ents.some((e) => e.tp == 10)][L.obj];
 function objective() {
-  G.obj = exitOpen() ? 'REACH THE EXIT' : L.boss ? 'DESTROY ' + (G.bossName || 'THE GUARDIAN')
+  G.obj = exitOpen() ? 'REACH THE EXIT' : L.boss ? 'DESTROY ' + (G.bossName[3] == ' ' ? '' : 'THE ') + G.bossName
     : ['FIND THE KEY', 'COLLECT 3 POWER CELLS', 'DESTROY THE HIVES'][L.obj];
 }
 
