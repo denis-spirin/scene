@@ -11,7 +11,7 @@ const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.ran
 
 // st: 0 title, 1 play, 2 upgrade, 3 dead, 4 pause
 export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0 };
-export const IN = { f: 0, s: 0, j: 0, fire: 0 };
+export const IN = { f: 0, s: 0, j: 0, fire: 0, d: 0 };
 export const pl = {};
 export let ents = [], shots = [], picks = [], bars = [], exitP = 0;
 export const PD = new Int16Array(N), seen = new Uint8Array(N);
@@ -54,7 +54,7 @@ export function newRun() {
 export function loadFloor() {
   gen(G.seed, G.floor);
   R.setLevel(buildMesh());
-  Object.assign(pl, { x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, cd: 0, k: 0, bob: 0, gnd: 1, key: 0, ey: L.sy, sw: 1, hz: 0, hurt: 0, st: 0 });
+  Object.assign(pl, { x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, cd: 0, k: 0, bob: 0, gnd: 1, key: 0, ey: L.sy, sw: 1, hz: 0, hurt: 0, dc: 0, dt: 0 });
   ents = []; shots = []; picks = []; bars = []; exitP = 0; seen.fill(0); FX.clear(); G.boss = 0;
   for (const s of L.sp) {
     if (s.t[0] == 'e' && s.t[1] < 5) spawnEnemy(+s.t[1], s.x, s.y, s.z);
@@ -242,7 +242,10 @@ export function update(dt) {
   let wx = sin(pl.yaw) * IN.f + cos(pl.yaw) * IN.s, wz = -cos(pl.yaw) * IN.f + sin(pl.yaw) * IN.s;
   const wl = hypot(wx, wz);
   if (wl) { wx *= spd / wl; wz *= spd / wl; }
-  const k = min(1, dt * (pl.gnd ? 11 : 2.2));
+  // dash: a short burst in the move direction
+  pl.dc -= dt; pl.dt -= dt;
+  if (IN.d && pl.dc < 0 && wl) { pl.dc = 1.2; pl.dt = .17; pl.vx = wx * 2.8; pl.vz = wz * 2.8; sfx(13, undefined, 0, 0, .35, 2.2); }
+  const k = min(1, dt * (pl.dt > 0 ? 1 : pl.gnd ? 11 : 2.2));
   pl.vx += (wx - pl.vx) * k; pl.vz += (wz - pl.vz) * k;
   if (pl.gnd && IN.j) { pl.vy = 7.4; pl.gnd = 0; }
   move(pl, pl.vx * dt, pl.vz * dt, .3, 1.75);
@@ -261,6 +264,7 @@ export function update(dt) {
 
   // --- camera
   c.x = pl.x; c.z = pl.z; c.y = pl.ey + 1.6 + sin(pl.bob * 2) * .03 * min(1, sp2 / 5);
+  c.fov = 1.25 + max(0, pl.dt) * .9;
   c.yaw = pl.yaw + (rnd() - .5) * G.shake * .03; c.pitch = pl.pitch + (rnd() - .5) * G.shake * .03;
   listener(c.x, c.y, c.z, c.yaw);
 

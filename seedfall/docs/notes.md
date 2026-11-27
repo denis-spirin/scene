@@ -33,6 +33,16 @@ Original procedural FPS in one HTML file. Method reference: .kkrieger (96 KB). N
 - Dynamic lights: 8 uniforms, no shadow (muzzle flash, projectiles, explosions, pickups, head lamp).
 - Post: 4x MSAA resolve, SSAO from depth, analytic air glow for the 8 nearest lights, 5-level bloom, ACES, vignette, grain.
 
+## Size (release build)
+| Stage | Bytes |
+|---|---|
+| JS after esbuild + terser | 79,204 |
+| Plain HTML (JS + CSS + markup) | 82,763 |
+| gzip -9 of the plain HTML (reference) | 36,246 |
+| Shipped `index.html` (context-mixing packer, UTF-16) | 28,538 |
+
+Run `node build.mjs --tune` when the source grows, then `node build.mjs`. `tools/size.mjs` shows the cost of each file.
+
 ## Tests
 - `npm test`: 480 generated floors must be completable on foot; a seed must give the same floor.
 - `node tools/play.mjs`: the bot (god mode) must reach floor 7 on each seed (includes the boss floor).

@@ -50,7 +50,7 @@ export function minimap() {
 }
 
 const time = (t) => (t / 60 | 0) + ':' + ('0' + (t % 60 | 0)).slice(-2);
-export const titleHTML = (seed) => `<h1>Seedfall</h1><p>A procedural shooter in <span style=color:#fff>SIZE00</span> bytes</p><p class=g>Click to descend</p><p><small>Seed</small><br><input id=sd value="${seed}" maxlength=12 spellcheck=false></p><p class=d>WASD move &middot; Mouse aim &middot; Click fire &middot; Space jump &middot; 1-4 or wheel weapon<br>M sound &middot; [ ] mouse speed &middot; Esc pause<br>Find the key. Reach the exit. Go deeper.</p>`;
+export const titleHTML = (seed, best) => `<h1>Seedfall</h1><p>A procedural shooter in <span style=color:#fff>SIZE00</span> bytes</p><p class=g>Click to descend</p><p><small>Seed</small><br><input id=sd value="${seed}" maxlength=12 spellcheck=false></p><p class=d>WASD move &middot; Mouse aim &middot; Click fire &middot; Space jump &middot; Shift dash &middot; 1-4 or wheel weapon<br>M sound &middot; [ ] mouse speed &middot; Esc pause<br>Find the key. Reach the exit. Go deeper.${best ? '<br>Deepest floor: ' + best : ''}</p>`;
 export const pauseHTML = `<h2>Paused</h2><p class=g>Click to continue</p>`;
-export const deadHTML = (seed) => `<h2>Signal lost</h2><p>Floor ${G.floor} &middot; ${G.kills} machines destroyed &middot; ${time(G.time)}</p><p><a id=rt>Retry seed ${seed}</a><a id=ns>New seed</a><a id=cl>Copy link</a></p>`;
+export const deadHTML = (seed, best) => `<h2>Signal lost</h2><p>Floor ${G.floor} &middot; ${G.kills} machines destroyed &middot; ${time(G.time)}<br><small>Deepest floor: ${best}</small></p><p><a id=rt>Retry seed ${seed}</a><a id=ns>New seed</a><a id=cl>Copy link</a></p>`;
 export const upHTML = (ch) => `<h2>Floor ${G.floor} clear</h2><p>Select one upgrade</p><div class=u>${ch.map((i, n) => `<div class=k data-i=${i}><small>${n + 1}</small><em>${UP[i][0]}</em><span>${UP[i][1]}</span></div>`).join('')}</div>`;

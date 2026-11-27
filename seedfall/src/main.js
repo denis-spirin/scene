@@ -21,12 +21,14 @@ setSeed(decodeURIComponent(location.hash.slice(1)));
 // ---------- screens
 const lock = () => { try { const p = cv.requestPointerLock(); p && p.catch && p.catch(() => { }); } catch (e) { } };
 const unlock = () => document.exitPointerLock && document.exitPointerLock();
-function title() { G.st = 0; newRun(); show(titleHTML(seedS), 0); }
+let best = 0;
+try { best = +localStorage.sfb || 0; } catch (e) { }
+function title() { G.st = 0; newRun(); show(titleHTML(seedS, best), 0); }
 function start() { audioInit(); if (G.time || G.st == 3) newRun(); G.st = 1; show(''); lock(); }
 function choose(i) { UP[i][2](); sfx(20); G.floor++; loadFloor(); G.st = 1; show(''); lock(); }
 let choices;
 function screens() {      // called after update when the state changed
-  if (G.st == 3) { unlock(); show(deadHTML(seedS), 0); }
+  if (G.st == 3) { unlock(); if (G.floor > best) { best = G.floor; try { localStorage.sfb = best; } catch (e) { } } show(deadHTML(seedS, best), 0); }
   if (G.st == 2) { unlock(); show(upHTML(choices = upChoices())); }
 }
 const O = document.getElementById('o');
@@ -86,7 +88,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const t = now / 1000, dt = Math.min(.05, t - lt), c = R.cam;
   lt = t;
-  IN.f = (K.KeyW | K.ArrowUp) - (K.KeyS | K.ArrowDown); IN.s = (K.KeyD | K.ArrowRight) - (K.KeyA | K.ArrowLeft); IN.j = K.Space;
+  IN.f = (K.KeyW | K.ArrowUp) - (K.KeyS | K.ArrowDown); IN.s = (K.KeyD | K.ArrowRight) - (K.KeyA | K.ArrowLeft); IN.j = K.Space; IN.d = K.ShiftLeft | K.ShiftRight;
   if (DEBUG) D.pre(dt);
   if (G.st == 1) { update(dt); if (G.st != 1) screens(); }
   else if (G.st == 0 && !(DEBUG && D.hold)) { c.x = L.sx; c.y = L.sy + 1.6; c.z = L.sz; c.yaw = L.syaw + t * .1; c.pitch = Math.sin(t * .3) * .05; }

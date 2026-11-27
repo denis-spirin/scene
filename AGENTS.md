@@ -27,12 +27,22 @@ Demoscene-style tests: max features, min bytes. One game = one folder = one self
 ```
 node build.mjs --dev      # dev.html: unminified, window.D debug hooks
 node build.mjs            # + packed index.html, prints sizes
+node build.mjs --tune     # search packer settings again (about 1 min); run when the source grew, then build
 node tools/shot.mjs --eval "JS using D" --out /tmp/x.png [--hash seed] [--size 960x540]
 node tools/play.mjs [--seeds a,b] [--to 7]   # bot plays the floors; exit 1 if it cannot
 node tools/smoke.mjs      # packed release starts and renders
 node tools/size.mjs       # minified bytes for each source file
+node tools/audiotest.mjs  # effects and music give sane output
 npm test                  # node --test test/*.test.mjs
 ```
+
+## Packer (`tools/pack.mjs`, `tools/cm.mjs`)
+- Shipped file = UTF-16LE with BOM: context-mixing data (about 15.95 bits in each code unit) + small decoder.
+  The decoder writes back the original HTML with `document.write`. Works from `file://` and https.
+- Seedfall: 82.8 KB plain HTML -> 36.2 KB gzip -> 28.5 KB packed. Unpack time about 0.2 s.
+- Never edit `index.html` by hand. The size text on the title screen is part of the packed data.
+- Source-level byte tricks (shorter names, CSS on one line) save almost nothing after this packer.
+  Spend effort on features, not on manual minification.
 
 ## Workflow
 1. Build script + renderer + `tools/shot.mjs` first. Read the PNG to see the result.
@@ -64,3 +74,9 @@ npm test                  # node --test test/*.test.mjs
 - Level generator: validate, retry, and test hundreds of seeds in node.
 - Type tags with a shared prefix collide (`'exit'` matched `t[0] == 'e'`).
 - After each generator or movement change, run `tools/play.mjs` on several seeds.
+- A dynamic light near the camera must not go into a full-screen effect (air glow filled the screen).
+- Smoke colour in linear space must be below 0.01, or it shows as grey fog in dark rooms.
+- Flying enemies need the same wall-sliding movement and the same path field as ground enemies.
+- A head lamp at the camera makes the weapon and near walls flat: keep it weak, light the weapon with a separate key light.
+- Headless Chrome can drop the pointer lock and pause the game: the test bot must ignore that (`D.auto`).
+- Ask a fresh subagent for a code review and a visual review before the end. Each found real defects.
