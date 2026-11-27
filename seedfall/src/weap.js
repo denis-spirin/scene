@@ -100,6 +100,7 @@ function line(dmg, spr, pierce, k, r, g, b, w, life = .07) {
   const h = ray(c.x, c.y, c.z, dx, dy, dz, 90, pierce), T = h.t, hw = h.w, he = h.e, hb = h.b, nx = h.nx, ny = h.ny, nz = h.nz;
   const hx = c.x + dx * T, hy = c.y + dy * T, hz = c.z + dz * T;
   const strike = (e, t) => { const y = c.y + dy * t; hurt(e, dmg * pmul() * (spr > .05 ? clamp(1.5 - t / 12, .5, 1) : 1), c.x + dx * t, y, c.z + dz * t, k, dx, dz, (y - e.y) / eh(e) > .78 && Math.abs((e.x - c.x) * dz - (e.z - c.z) * dx) < er(e) * .5 * hypot(dx, dz)); if (spr > .05) knock(e, .5); };
+  for (const s of shots) if (s.hm) { const q = (s.x - c.x) * dx + (s.y - c.y) * dy + (s.z - c.z) * dz; if (q > 0 && q < T && hypot(c.x + dx * q - s.x, c.y + dy * q - s.y, c.z + dz * q - s.z) < .4) s.l = 0, s.dud = 1; }
   FX.beam(mx, my, mz, hx, hy, hz, w, r, g, b, life);
   if (pierce) { for (const e of ents) { const q = cyl(c.x, c.y, c.z, dx, dy, dz, e.x, e.y, e.z, er(e) + .1, eh(e)); if (q < T) strike(e, q); } }
   else if (he) strike(he, T);
@@ -216,6 +217,12 @@ export function projectiles(dt) {
     const n = ceil(hypot(s.vx, s.vy, s.vz) * dt / .35) || 1, q = dt / n, sol = (x, y, z) => fh(x, z) > y || ch(x, z) < y;
     let hitE = 0, hit = 0;
     s.vy -= (s.g || 0) * dt;
+    if (s.hm) {
+      // homing: turn the velocity towards the player, at most hm radians in each second
+      const v = hypot(s.vx, s.vy, s.vz), tx = pl.x - s.x, ty = pl.y + 1 - s.y, tz = pl.z - s.z, tl = hypot(tx, ty, tz) || 1, k = min(1, s.hm * dt * 1.5);
+      s.vx += (tx / tl * v - s.vx) * k; s.vy += (ty / tl * v - s.vy) * k; s.vz += (tz / tl * v - s.vz) * k;
+      const w = v / (hypot(s.vx, s.vy, s.vz) || 1); s.vx *= w; s.vy *= w; s.vz *= w;
+    }
     for (let i = 0; i < n && !hit; i++) {
       const px = s.x, py = s.y, pz = s.z;
       s.x += s.vx * q; s.y += s.vy * q; s.z += s.vz * q;
@@ -238,7 +245,8 @@ export function projectiles(dt) {
     }
     if (hit || (s.l -= dt) <= 0) {
       s.l = 0;
-      if (s.r) explode(s.x, s.y, s.z, s.r, s.d * (s.k == 5 ? 3 : pl.spl), s.o ? 0 : 1);
+      if (s.dud) FX.boom(s.x, s.y, s.z, .8);
+      else if (s.r) explode(s.x, s.y, s.z, s.r, s.d * (s.k == 5 ? 3 : s.o ? 1 : pl.spl), s.o ? 0 : 1);
       else {
         FX.burst(6, s.x, s.y, s.z, 4, .3, .05, k[0] * 3, k[1] * 3, k[2] * 3, 0, 8);
         FX.flash(s.x, s.y, s.z, 3.5, k[0] * 2, k[1] * 2, k[2] * 2, .12);

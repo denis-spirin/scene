@@ -10,7 +10,8 @@ Demoscene-style tests: max features, min bytes. One game = one folder = one self
 - Install tools as needed. Use Opus subagents (`model: "opus"`) for parallel work, grunt work, judges.
 - Git: one repo at this root, branch `main`, commit at each working milestone.
 - Ask before publishing (GitHub repo name, visibility, Pages).
-- Original designs only. No copy of an existing game's name, levels, characters, or look.
+- Each game has its own name, fiction and look. In agent briefs, name reference games as the quality bar and say what to learn
+  from them. Do not add "do not copy" warnings: they only make the agent timid.
 - No runtime library, no stored assets, no network requests in the shipped file.
 - Text from the URL must not reach `innerHTML` unfiltered (seed: letters and digits only).
 

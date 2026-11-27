@@ -15,7 +15,8 @@ const EC = [[1, .5, .14], [.25, .5, 1], [1, .82, .15], [.9, .14, .1], [.5, .5, .
 export function debugInit(api) {
   const { G, pl, IN } = GM;
   let fr = 0, view = 0, bot = 0, bt = 0;
-  const M = m4(), BD = new Int16Array(N);
+  const M = m4(), BD = new Int16Array(N), FD = new Int16Array(N);
+  let goal = 0;
   const D = window.D = {
     ready: 1, R, L, G, GM, AI, MD, PR, LV, pl, api, hold: 0,
     cam: R.cam,
@@ -58,6 +59,12 @@ export function debugInit(api) {
         break;
       }
       pl.sc = 500;
+      // a key door, a sealed door with a switch, a trigger zone with an ambush, a teleporter
+      const d = L.doors.filter((d) => !d.lk);
+      if (d[0]) { d[0].lk = 4; GM.picks.push({ t: 'key', n: 1, x: x + 1, y, z: z + 1 }); }
+      if (d[1]) { d[1].lk = 3; d[1].tg = 7; GM.objs.push({ t: 'sw', tg: 7, x: x - 1, y, z: z - 1, o: 0 }); }
+      L.trg = [{ id: 8, x: x + 3, z: z + 3, r: 1.5, msg: 'AMBUSH' }]; GM.amb.push({ t: 'e', n: 0, tg: 8, tele: 1, x: x + 2, y, z }, { t: 'e', n: 0, tg: 8, tele: 1, x: x - 2, y, z });
+      L.tps = [{ x: x + 3, y, z: z - 3, tx: x, ty: y, tz: z, yaw: 0 }];
     },
     // called before each update: the bot sets the inputs
     pre: (dt) => {
@@ -65,8 +72,23 @@ export function debugInit(api) {
       L.pads.length = 0;   // the bot walks: a jump pad on its path throws it back each time
       // target: key, then exit (boss floors: the boss, then the exit)
       // target: the objective of the floor (key, power cell, hive, boss), then the exit
-      const tg = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss && G.boss.im && GM.ents.find((o) => o.tp == 14) || G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP);
-      if ((bt -= dt) < 0) { bt = .4; flood((tg.z | 0) * W + (tg.x | 0), BD); }
+      if ((bt -= dt) < 0 || !goal) {
+        bt = .4;
+        // what the bot can reach now (closed key doors, sealed doors and secret walls stop the flood)
+        flood((pl.z | 0) * W + (pl.x | 0), FD);
+        const at = (o) => FD[(o.z | 0) * W + (o.x | 0)], ok = (o) => o && at(o) >= 0;
+        // the objective of the floor (key, power cell, hive, boss), then the exit
+        goal = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss && G.boss.im && GM.ents.find((o) => o.tp == 14) || G.boss || GM.picks.find((p) => p.t == 'cell' || p.t == 'key' && !p.n) || GM.ents.find((e) => e.tp == 10) || GM.exitP);
+        if (!ok(goal)) {
+          // gated: go to the nearest thing that opens the way: a key, a pickup or switch with a trigger, a trigger zone, a door of a key that the bot has
+          const c = [...GM.picks.filter((p) => p.t == 'key' || p.tg), ...GM.objs.filter((o) => o.t == 'sw' && !o.o), ...(L.trg || []).filter((q) => !GM.fired[q.id])];
+          for (const d of L.doors) if (d.lk > 3 && pl.keys >> d.lk - 3 & 1) for (const i of d.c) for (const j of [i + 1, i - 1, i + W, i - W]) if (FD[j] >= 0) c.push({ x: j % W + .5, z: (j / W | 0) + .5 });
+          let b = 1e9;
+          for (const o of c) if (ok(o) && at(o) < b) { b = at(o); goal = o; }
+        }
+        flood((goal.z | 0) * W + (goal.x | 0), BD);
+      }
+      const tg = goal;
       const ci = (pl.z | 0) * W + (pl.x | 0);
       let mx = tg.x - pl.x, mz = tg.z - pl.z;
       if (BD[ci] > 1) {

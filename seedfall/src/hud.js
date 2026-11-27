@@ -75,7 +75,7 @@ export function hud(dt) {
   // objective
   T('sn', 'SECTOR ' + (L.sec + 1) + '  ' + L.name); T('fl', 'FLOOR ' + G.floor);
   T('ot', ok ? 'REACH THE EXIT' : G.obj).className = ok ? 'ok' : '';
-  H('op', ok || L.boss ? '' : L.obj == 1 ? pips(pl.cells, 3) : L.obj == 2 ? ents.filter((e) => e.tp == 10).length + ' LEFT' : pips(pl.key, 1));
+  H('op', ok || L.boss ? '' : L.obj == 1 ? pips(pl.cells, 3) : L.obj == 2 ? ents.filter((e) => e.tp == 10).length + ' LEFT' : [1, 2, 3].map((n) => pl.keys >> n & 1 ? `<i style=color:${['', '#f43', '#48f', '#fd2'][n]}>◆</i>` : '').join(''));
   // boss bar: a white trail shows the last damage
   $('bo').hidden = !b;
   bl = b ? Math.max(f, bl - dt * .3) : 1;
@@ -126,7 +126,7 @@ function minimap() {
   mm.save(); mm.translate(100, 100); mm.rotate(-pl.yaw); mm.translate(-pl.x * S, -pl.z * S);
   for (let z = Math.max(0, pz - Rr); z < Math.min(W, pz + Rr); z++) for (let x = Math.max(0, px - Rr); x < Math.min(W, px + Rr); x++) {
     const i = z * W + x, d = FL[i] & 1 && L.doors[DI[i] - 1];
-    if (seen[i] && F[i] < C[i] && !(FL[i] & 32) && !(d && d.lk == 2 && d.o < .5)) box(x + .5, z + .5, S + .5, d ? d.lk == 1 ? '#f34' : '#fffa' : FL[i] & 2 ? '#7c4a' : `rgba(${AC},.3)`);
+    if (seen[i] && F[i] < C[i] && !(FL[i] & 32) && !(d && d.lk == 2 && d.o < .5)) box(x + .5, z + .5, S + .5, d ? d.lk == 1 ? '#f34' : ['#fffa', 0, 0, '#888', '#f43', '#48f', '#fd2'][d.lk] : FL[i] & 2 ? '#7c4a' : `rgba(${AC},.3)`);
   }
   for (const e of ents) if (e.tp == 10 ? vis(e) : e.st && Math.hypot(e.x - pl.x, e.z - pl.z) < 25) box(e.x, e.z, e.tp == 10 ? 9 : 4, e.tp == 10 ? '#f5c' : '#f349');
   for (const p of picks) if (vis(p)) { const k = 'keycellshopup'.indexOf(p.t); if (k >= 0) box(p.x, p.z, 8, k > 6 ? '#5ad2ff' : '#ffd23d'); }

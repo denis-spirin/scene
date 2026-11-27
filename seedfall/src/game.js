@@ -8,7 +8,7 @@ import * as FX from './fx.js';
 import { m4, trs, clamp } from './math.js';
 import { sfx, music, intensity, listener } from './audio.js';
 import { ET, spawnEnemy, wake, enemies, drawEnemies, hit, died } from './ai.js';
-import { AT, AMAX, WN, setW, weapons, projectiles, drawWeapons, resetW } from './weap.js';
+import { AT, AMAX, WN, setW, weapons, projectiles, drawWeapons, resetW, shots } from './weap.js';
 export * from './weap.js';
 
 const { sin, cos, abs, min, max, hypot, sqrt, PI, ceil } = Math, rnd = Math.random;
@@ -17,12 +17,13 @@ const { sin, cos, abs, min, max, hypot, sqrt, PI, ceil } = Math, rnd = Math.rand
 export const G = {
   seed: 1, floor: 1, st: 0, t: 0, time: 0, ft: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, crit: 0, kill: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0,
   noise: 0, heat: 0, boss: 0, bossName: '', god: 0, obj: '', prompt: '', combo: 1, ck: 0, ct: 0, score: 0, nums: [], rr: 25, up: 0, upn: 0,
-  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, cfg: { fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 },
+  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, dead: [], cfg: { fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 },
 };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, alt: 0, d: 0, c: 0, g: 0, m: 0, use: 0 };
 export const pl = {};
 // picks: pickups. bars: barrels. objs: chests and shop pedestals. pools: burning patches. tele: enemies that teleport in.
 export let ents = [], picks = [], bars = [], objs = [], pools = [], tele = [], exitP = 0;
+export let amb = [], fired = {};   // enemies that wait for a trigger to teleport in; triggers that have fired
 export const PD = new Int16Array(N), seen = new Uint8Array(N);
 const M = m4(), H = {}, rooms = {};
 let pdT = 0, lastPc = 0, pj = 0, pu = 0;
@@ -43,19 +44,22 @@ export function loadFloor() {
   gen(G.seed, G.floor);
   R.setLevel(buildMesh());
   Object.assign(pl, {
-    x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, bob: 0, gnd: 1, key: 0, cells: 0, ey: L.sy, hz: 0, hurt: 0, dc: 0, dt: 0,
+    x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, bob: 0, gnd: 1, keys: 0, cells: 0, ey: L.sy, hz: 0, hurt: 0, dc: 0, dt: 0,
     rk: 0, roll: 0, dip: 0, cj: 0, jb: 0, aj: 0, slt: 0, slc: 0, inv: 0, adt: 0, pt: 0, lo: 0, hb: 0, ls: [L.sx, L.sy, L.sz], bx: L.sx, by: L.sy + 2, bz: L.sz,
   });
   ents = []; picks = []; bars = []; objs = []; pools = []; tele = []; exitP = 0; seen.fill(0); FX.clear(); resetW();
-  Object.assign(G, { boss: 0, bossName: '', ar: 0, alarm: 0, ft: 0, shake: 0, nums: [], prompt: '' });
+  Object.assign(G, { boss: 0, bossName: '', ar: 0, alarm: 0, ft: 0, shake: 0, nums: [], prompt: '', dead: [] });
+  amb = []; fired = {};
   Object.assign(R.cam, { alarm: 0, hurt: 0, warp: 0, roll: 0 });
   for (const k in rooms) delete rooms[k];
   for (const r of L.rooms) rooms[r.i] = r;
   for (const s of L.sp) {
     const o = { t: s.t, n: s.n, x: s.x, y: s.y, z: s.z, o: 0 };
-    if (s.t == 'e') spawnEnemy(s.n, s.x, s.y, s.z, 0, s.el);
+    o.tg = s.tg;
+    if (s.t == 'e') { if (s.tele) amb.push(s); else { const e = spawnEnemy(s.n, s.x, s.y, s.z, 0, s.el); if (s.tg) e.dm = 1, e.tg = s.tg; } }
     else if (s.t == 'bar') bars.push({ x: s.x, y: s.y, z: s.z, hp: 15, f: 0 });
     else if (s.t == 'exit') exitP = s;
+    else if (s.t == 'sw') objs.push(o);
     else if (s.t == 'chest' || s.t == 'shop') { o.c = [40, 40, 100][s.n] + G.floor * [8, 8, 20][s.n]; objs.push(o); }
     else picks.push(o);
   }
@@ -66,10 +70,21 @@ export function loadFloor() {
 }
 
 // The exit opens when the objective of the floor is complete.
-export const exitOpen = () => L.boss ? !G.boss : [pl.key, pl.cells > 2, !ents.some((e) => e.tp == 10)][L.obj];
+export const exitOpen = () => L.boss ? !G.boss : [!picks.some((p) => p.t == 'key' && !p.n), pl.cells > 2, !ents.some((e) => e.tp == 10)][L.obj];
+const KEY = ['', 'RED', 'BLUE', 'YELLOW'];
+// A trigger fires one time: its sealed doors open, its dormant enemies wake, its ambush enemies teleport in.
+export function fire(id, msg) {
+  if (!id || fired[id]) return;
+  fired[id] = 1;
+  for (const d of L.doors) if (d.tg == id) d.op = 1, d.lk = 0;
+  for (const e of ents) if (e.tg == id) { e.dm = 0; wake(e, 1); }
+  amb = amb.filter((s) => s.tg != id || (tele.push({ x: s.x, y: s.y, z: s.z, n: s.n, el: s.el, t: .6 + rnd() * .8 }), 0));
+  if (msg) say(msg);
+  sfx(31, undefined, 0, 0, .5, 1.3);
+}
 function objective() {
   G.obj = exitOpen() ? 'REACH THE EXIT' : L.boss ? 'DESTROY ' + (G.bossName[3] == ' ' ? '' : 'THE ') + G.bossName
-    : ['FIND THE KEY', 'COLLECT 3 POWER CELLS', 'DESTROY THE HIVES'][L.obj];
+    : [picks.some((p) => p.t == 'key' && !p.n) ? 'FIND THE KEY' : 'FIND THE EXIT', 'COLLECT 3 POWER CELLS', 'DESTROY THE HIVES'][L.obj];
 }
 
 // ---------- collision
@@ -192,7 +207,8 @@ function kill(e, k) {
   e.h = e.a = 0;
   FX.wreck(() => { trs(M, MD.ID, e.x, e.y, e.z, 0, -e.yaw, 0); MD.enemy(e.tp, M, e); }, e.x, cy, e.z);
   if (k == 3) pl.ar = min(100, pl.ar + (pl.mel > 1 ? 15 : 0));
-  if (e.nr) { }   // from a hive: no reward
+  if (!boss && !e.nr && e.tp != 10 && e.tp != 14) G.dead.push({ tp: e.tp, x: e.x, y: e.y, z: e.z, el: e.el, t: 25 });
+  if (e.nr) { }   // from a hive or rebuilt: no reward
   else if (scrap(e.x, cy, e.z, (boss ? 150 : e.mh / 20 + 1) * (.85 + G.combo * .15) * (pl.mag > 1 ? 1.25 : 1)), k == 3 && rnd() < .35) drop(e.x, e.z, 'hp', 1);
   else if (rnd() < .28 * pl.luck) {
     // drop what the player needs: health when low, else ammo for an owned weapon, else armour
@@ -223,13 +239,14 @@ export function explode(x, y, z, r, d, who) {
   if (who) for (const e of ents) { const cy = e.y + eh(e) / 2, q = max(0, hypot(e.x - x, cy - y, e.z - z) - er(e)); if (q < r && vis(e.x, cy, e.z)) hurt(e, d * (1 - q / r), e.x, cy, e.z, 2, e.x - x, e.z - z); }
   for (const b of bars) if (b.hp > 0 && hypot(b.x - x, b.y - y, b.z - z) < r && vis(b.x, b.y + .6, b.z)) { b.hp = 0; b.f = .1 + rnd() * .2; }
   if (who) crack(x, z, d);
+  if (who == 1) for (const s of shots) if (s.hm && hypot(s.x - x, s.y - y, s.z - z) < r) s.l = 0, s.dud = 1;
 }
 
 // ---------- arenas: a room locks, waves teleport in, the room opens when all are dead
 const MIX = [0, 0, 1, 1, 2, 5, 5, 3, 6, 6, 7, 8, 9, 9];
 function wave(a) {
   a.w++;
-  for (let n = 2 + a.w + G.floor / 2 | 0; n--;) {
+  for (let n = (2 + a.w + G.floor / 2) * (a.r.big ? 2.2 : 1) | 0; n--;) {
     const p = a.r.pts[rnd() * a.r.pts.length | 0];
     tele.push({ x: p.x, y: p.y, z: p.z, n: MIX[rnd() * min(MIX.length, 2 + G.floor * 1.5) | 0], el: G.floor > 3 && rnd() < .1 ? 1 + rnd() * 3 | 0 : 0, t: .8 + rnd() * .6, r: a.r });
   }
@@ -264,7 +281,7 @@ export function update(dt) {
   const c = R.cam;
 
   // --- player movement
-  const spd = 6.2 * pl.spd * (pl.adt > 0 ? 1.25 : 1);
+  const spd = 7.2 * pl.spd * (pl.adt > 0 ? 1.25 : 1);
   let wx = sin(pl.yaw) * IN.f + cos(pl.yaw) * IN.s, wz = -cos(pl.yaw) * IN.f + sin(pl.yaw) * IN.s;
   const wl = hypot(wx, wz);
   { const q = spd / max(1, wl); wx *= q; wz *= q; }   // an analog stick can give less than full speed
@@ -292,6 +309,13 @@ export function update(dt) {
   for (const p of L.pads) if (pl.pt < 0 && hypot(p.x - pl.x, p.z - pl.z) < .7 && abs(p.y - pl.y) < .5) {
     pl.vx = p.vx; pl.vy = p.vy; pl.vz = p.vz; pl.gnd = 0; pl.pt = .6; pl.cj = 0; sfx(39); FX.ring(p.x, p.y + .1, p.z, 1.5, .3, .8, 1);
   }
+  // teleporters, zone triggers
+  for (const p of L.tps || []) if (pl.pt < 0 && hypot(p.x - pl.x, p.z - pl.z) < .7 && abs(p.y - pl.y) < 1) {
+    FX.ring(p.x, p.y + .1, p.z, 2, .5, 1, 2); pl.x = p.tx; pl.y = pl.ey = p.ty; pl.z = p.tz; pl.yaw = p.yaw ?? pl.yaw; pl.vx = pl.vz = 0; pl.pt = 1; pl.ls = [p.tx, p.ty, p.tz];
+    sfx(38); G.pf = 1; FX.ring(p.tx, p.ty + .1, p.tz, 2, .5, 1, 2);
+  }
+  for (const q of L.trg || []) if (hypot(q.x - pl.x, q.z - pl.z) < q.r) fire(q.id, q.msg);
+  G.dead = G.dead.filter((q) => (q.t -= dt) > 0);
   move(pl, pl.vx * dt, pl.vz * dt, .3, 1.75);
   const land = vert(pl, dt, .3, 1.75);
   if (land > 6) { sfx(15, undefined, 0, 0, min(1, land / 12)); G.shake = max(G.shake, land / 25); pl.dip = min(.25, land / 50); }
@@ -333,12 +357,17 @@ export function update(dt) {
   }
   arena(pc);
 
-  // --- doors. lk: 1 locked by an arena, 2 secret wall (opens only when broken)
+  // --- doors. lk: 1 locked by an arena, 2 secret wall (opens when broken), 3 sealed (opens by its trigger), 4-6 key door.
+  // op: stays open
   for (const d of L.doors) {
     let near = hypot(pl.x - d.x, pl.z - d.z) < 2.7 && abs(pl.y - d.y) < 2.5;
+    if (near && d.lk > 3) {
+      if (pl.keys >> d.lk - 3 & 1) { say(KEY[d.lk - 3] + ' DOOR OPEN'); d.lk = 0; sfx(12); }
+      else if (!d.w) { d.w = 1; sfx(23); say('NEEDS THE ' + KEY[d.lk - 3] + ' KEY'); }
+    } else if (!near) d.w = 0;
     for (const e of ents) if (e.st && hypot(e.x - d.x, e.z - d.z) < 2.4) near = 1;
     const o = d.o;
-    d.o = d.lk > 1 ? d.op | 0 : clamp(o + (near && !d.lk ? dt : -dt) * 2.6, 0, 1);
+    d.o = clamp(o + (d.op || near && !d.lk ? dt : -dt) * 2.6, d.lk == 2 ? d.op | 0 : 0, 1);
     if (o != d.o && (o == 0 || o == 1)) sfx(13, d.x, d.y + 1, d.z, .6);
   }
 
@@ -347,7 +376,7 @@ export function update(dt) {
     FX.spawn(s.x + rnd() - .5, s.y + rnd() * 2, s.z + rnd() - .5, 0, 2, 0, .4, .06, .6, 1.5, 3);
     R.part(s.x, s.y + .05, s.z, 1.2 - s.t, .3, .8, 1.5, 0, 0, 1, 0, 4);
     if ((s.t -= dt) > 0) return 1;
-    const e = spawnEnemy(s.n, s.x, s.y, s.z, 1, s.el); e.ar = s.r;
+    const e = spawnEnemy(s.n, s.x, s.y, s.z, 1, s.el); e.ar = s.r; e.nr = s.nr;
     FX.flash(s.x, s.y + 1, s.z, 6, 1, 2.5, 4, .25); FX.ring(s.x, s.y + .1, s.z, 2, .3, .8, 1.5);
   });
   for (const e of ents) {
@@ -428,7 +457,7 @@ export function update(dt) {
     if (t == 'hp') { if (pl.hp >= pl.mh) return 1; pl.hp = min(pl.mh, pl.hp + (n == 1 ? 10 : 25)); say(n == 1 ? '+10 HEALTH' : '+25 HEALTH'); }
     else if (t == 'ar') { if (pl.ar >= 100) return 1; pl.ar = min(100, pl.ar + 30); say('+30 ARMOUR'); }
     else if (t == 'gr') { if (pl.gr >= pl.gm) return 1; pl.gr++; say('+1 GRENADE'); }
-    else if (t == 'key') { pl.key = 1; say('KEY ACQUIRED // FIND THE EXIT'); sfx(12); }
+    else if (t == 'key') { pl.keys |= 1 << n; say(n ? KEY[n] + ' KEY' : 'KEY ACQUIRED // FIND THE EXIT'); sfx(12); }
     else if (t == 'cell') { pl.cells++; say('POWER CELL ' + pl.cells + ' / 3'); sfx(12); }
     else if (t == 'up') { G.up = 1; G.st = 2; sfx(11); }
     else if (t == 'a' || pl.own[n]) {
@@ -438,6 +467,7 @@ export function update(dt) {
       pl.am[a] = min(cap(a), pl.am[a] + [0, 8, 50, 4, 5][a] * (t == 'a' ? 1 : 2)); say('+' + ['', 'SHELLS', 'CELLS', 'ROCKETS', 'SLUGS'][a]);
     } else { const a = AT[n]; pl.am[a] = min(cap(a), pl.am[a] + [0, 12, 80, 6, 8][a]); pl.own[n] = 1; setW(n); say(WN[n] + ' ACQUIRED // RIGHT MOUSE: ALT FIRE'); sfx(11); }
     if (t == 'hp' || t == 'ar' || t == 'gr' || t == 'a') sfx(10);
+    fire(p.tg);
     G.pf = 1;
     return 0;
   });
@@ -450,6 +480,8 @@ export function update(dt) {
     if (o.t == 'chest') {
       if (near && !o.o) { o.o = .01; sfx(40, o.x, o.y, o.z); scrap(o.x, o.y + .8, o.z, 20 + G.floor * 4); drop(o.x + (ground(o.x + .8, o.z, .2) - o.y < .5 ? .8 : -.8), o.z, rnd() < .5 ? 'ar' : 'a', 1 + rnd() * 4 | 0); }
       if (o.o) o.o = min(1, o.o + dt * 3);
+    } else if (o.t == 'sw') {
+      if (near && !o.o) { G.prompt = 'USE THE SWITCH'; if (use) { o.o = 1; sfx(30); fire(o.tg, 'A DOOR OPENS'); } }
     } else if (near && !o.o) {
       const c = ceil(o.c * (pl.luck > 1 ? .75 : 1));
       G.prompt = ['REPAIR +60', 'FULL AMMO', 'UPGRADE'][o.n] + '  ' + c;
@@ -476,7 +508,7 @@ export function update(dt) {
 }
 
 // ---------- draw
-const PCOL = { hp: [.1, .8, .2], ar: [.2, .4, 1], key: [1, .7, .1], cell: [1, .7, .1], up: [1, .3, 1], gr: [.6, .8, .2] };
+const PCOL = { hp: [.1, .8, .2], ar: [.2, .4, 1], key: [1, .7, .1], cell: [1, .7, .1], up: [1, .3, 1], gr: [.6, .8, .2] }, KCOL = [0, [1, .15, .1], [.2, .45, 1], [1, .85, .1]];
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
   R.light(c.x - fx * .4, c.y + .5, c.z - fz * .4, 6.5, .28, .25, .22, 2);
@@ -491,12 +523,13 @@ export function draw(t, dt) {
   drawEnemies(t);
   for (const p of picks) {
     trs(M, MD.ID, p.x, p.y, p.z); PR.pickup(p.t, M, t + p.x, p.n);
-    const k = PCOL[p.t];
+    const k = p.t == 'key' && KCOL[p.n] || PCOL[p.t];
     if (k) R.light(p.x, p.y + .6, p.z, 2.6, k[0], k[1], k[2]);
   }
   for (const b of bars) { trs(M, MD.ID, b.x, b.y, b.z); PR.prop('bar', M, t); }
   for (const o of objs) { trs(M, MD.ID, o.x, o.y, o.z); PR.prop(o.t, M, t, o); if (o.t == 'shop' && !o.o) R.light(o.x, o.y + 1.3, o.z, 3, .3, .8, 1); }
   for (const p of L.pads) { trs(M, MD.ID, p.x, p.y, p.z, 0, Math.atan2(p.vx, p.vz)); PR.prop('pad', M, t); R.light(p.x, p.y + .4, p.z, 3, .2, .7, 1.2); }
+  for (const p of L.tps || []) { trs(M, MD.ID, p.x, p.y, p.z); PR.prop('tp', M, t); R.light(p.x, p.y + .8, p.z, 4, .3, .9, 1.4); }
   for (const h of L.haz) {
     trs(M, MD.ID, h.x, h.t ? h.y : h.y - .5, h.z); PR.prop(h.t ? 'vent' : 'las', M, t, h);
     if (h.t) {
