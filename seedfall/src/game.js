@@ -60,14 +60,13 @@ export function loadFloor() {
   pdT = 0; lastPc = (L.sz | 0) * W + (L.sx | 0);
   music(G.seed, G.floor, L.boss ? 1 : 0);
   objective();
-  say('FLOOR ' + G.floor + ' // ' + G.obj);
 }
 
 // The exit opens when the objective of the floor is complete.
 export const exitOpen = () => L.boss ? !G.boss : [pl.key, pl.cells > 2, !ents.some((e) => e.tp == 10)][L.obj];
 function objective() {
   G.obj = exitOpen() ? 'REACH THE EXIT' : L.boss ? 'DESTROY ' + (G.bossName || 'THE GUARDIAN')
-    : ['FIND THE KEY', 'POWER CELLS ' + pl.cells + ' / 3', 'DESTROY THE HIVES: ' + ents.filter((e) => e.tp == 10).length][L.obj];
+    : ['FIND THE KEY', 'COLLECT 3 POWER CELLS', 'DESTROY THE HIVES'][L.obj];
 }
 
 // ---------- collision
@@ -261,7 +260,7 @@ export function update(dt) {
   const spd = 6.2 * pl.spd * (pl.adt > 0 ? 1.25 : 1);
   let wx = sin(pl.yaw) * IN.f + cos(pl.yaw) * IN.s, wz = -cos(pl.yaw) * IN.f + sin(pl.yaw) * IN.s;
   const wl = hypot(wx, wz);
-  if (wl) { wx *= spd / wl; wz *= spd / wl; }
+  { const q = spd / max(1, wl); wx *= q; wz *= q; }   // an analog stick can give less than full speed
   for (const k of ['dc', 'dt', 'inv', 'adt', 'pt', 'slt', 'slc', 'cj', 'jb', 'hz']) pl[k] -= dt;
   // dash: a short burst in the move direction
   if (IN.d && pl.dc < 0 && wl) {
@@ -444,7 +443,7 @@ export function update(dt) {
       if (o.o) o.o = min(1, o.o + dt * 3);
     } else if (near && !o.o) {
       const c = ceil(o.c * (pl.luck > 1 ? .75 : 1));
-      G.prompt = 'E  ' + ['REPAIR +60', 'FULL AMMO', 'UPGRADE'][o.n] + '  ' + c + ' SCRAP';
+      G.prompt = ['REPAIR +60', 'FULL AMMO', 'UPGRADE'][o.n] + '  ' + c;
       if (use) {
         if (pl.sc < c) { sfx(23); say('NOT ENOUGH SCRAP'); }
         else {
