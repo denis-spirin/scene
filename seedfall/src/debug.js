@@ -35,7 +35,7 @@ export function debugInit(api) {
     run: (toFloor, maxSteps = 60000) => {
       let n = 0, stuck = 0, lx = 0, lz = 0;
       const log = [];
-      for (; n < maxSteps && G.floor < toFloor && G.st != 3; n++) {
+      for (; n < maxSteps && G.floor < toFloor && G.st != 3 && G.st != 5; n++) {
         if (G.st == 2) { log.push({ floor: G.floor, t: G.time | 0, kills: G.kills, hp: pl.hp | 0 }); api.choose(api.getChoices()[0]); }
         D.step(1);
         if (n % 600 == 0) { if (Math.hypot(pl.x - lx, pl.z - lz) < 1) stuck++; lx = pl.x; lz = pl.z; }

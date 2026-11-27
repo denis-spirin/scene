@@ -12,7 +12,7 @@ import { ET, spawnEnemy, wake, enemies, drawEnemies, hit, died } from './ai.js';
 const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.random;
 
 // st: 0 title, 1 play, 2 upgrade, 3 dead, 4 pause
-export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0, obj: '', prompt: '', crit: 0, combo: 1, ct: 0, score: 0, nums: [], cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 } };
+export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0, obj: '', prompt: '', crit: 0, combo: 1, ct: 0, score: 0, nums: [], rr: 25, up: 0, endless: 0, hard: 0, bossName: '', cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 } };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, d: 0 };
 export const pl = {};
 export let ents = [], shots = [], picks = [], bars = [], exitP = 0;
@@ -28,26 +28,41 @@ export const AT = [0, 1, 2, 3, 4, 2];        // ammo type of each weapon
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
 export const UP = [
-  ['PLATING', '+25 max health. Full repair.', () => { pl.mh += 25; pl.hp = pl.mh; }],
-  ['OVERCHARGE', '+20% weapon damage.', () => pl.dmg += .2],
-  ['RAPID CYCLER', '+15% fire rate.', () => pl.rate += .15],
-  ['SERVOS', '+10% move speed.', () => pl.spd += .1],
-  ['DEEP POCKETS', '+50% ammo capacity. Full ammo.', () => { pl.cap += .5; for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0; }],
-  ['SCAVENGER', '+3 health for each kill.', () => pl.leech += 3],
-  ['WARHEADS', '+30% blast radius and damage.', () => pl.spl += .3],
-  ['NANOWEAVE', 'Armour regenerates to 50.', () => pl.regen++],
+  ['PLATING', '+25 max health. Full repair.', 0, () => { pl.mh += 25; pl.hp = pl.mh; }],
+  ['OVERCHARGE', '+20% weapon damage.', 0, () => pl.dmg += .2],
+  ['RAPID CYCLER', '+15% fire rate.', 0, () => pl.rate += .15],
+  ['SERVOS', '+10% move speed.', 0, () => pl.spd += .1],
+  ['DEEP POCKETS', '+50% ammo capacity. Full ammo.', 0, () => { pl.cap += .5; for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0; }],
+  ['SCAVENGER', '+3 health for each kill.', 0, () => pl.leech += 3],
+  ['WARHEADS', '+30% blast radius and damage.', 0, () => pl.spl += .3],
+  ['NANOWEAVE', 'Armour regenerates to 50.', 0, () => pl.regen++],
 ];
+// Upgrades: [name, text, rarity (0 common, 1 rare, 2 legendary), function]
 export function upChoices() {
-  const r = rng(G.seed + G.floor * 977), a = [];
+  const r = rng(G.seed + G.floor * 977 + G.rr * 31), a = [];
   while (a.length < 3) { const i = r() * UP.length | 0; if (!a.includes(i)) a.push(i); }
   return a;
 }
+// Pays for a new set of upgrade choices. Returns 0 when the player does not have the scrap.
+export function reroll() {
+  if (pl.sc < G.rr) return 0;
+  pl.sc -= G.rr; G.rr += 15;
+  return 1;
+}
+// Takes upgrade i from the upgrade screen, then continues: the next floor, or the same floor after an upgrade cache.
+export function take(i) {
+  UP[i][3](); pl.ups[i] = -~pl.ups[i]; sfx(20);
+  if (!G.up) { if (G.floor == 12 && !G.endless) return G.st = 5; G.floor++; loadFloor(); }
+  G.up = 0; G.st = 1;
+}
+// After the victory screen: continue below floor 12.
+export function endless() { G.endless = 1; G.floor++; loadFloor(); G.st = 1; }
 
 export const say = (s) => { G.msg = s; G.mt = 3.5; };
 
 export function newRun() {
   Object.assign(pl, { hp: 100, ar: 0, w: 0, own: [1, 0, 0, 0, 0, 0], am: [0, 0, 0, 0, 0], sc: 0, gr: 2, gm: 2, ups: [], mh: 100, dmg: 1, rate: 1, spd: 1, cap: 1, leech: 0, spl: 1, regen: 0 });
-  G.floor = 1; G.kills = 0; G.time = 0;
+  G.floor = 1; G.kills = 0; G.time = 0; G.score = 0; G.rr = 25; G.endless = 0;
   loadFloor();
 }
 
@@ -156,7 +171,7 @@ export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0) {
   }
 }
 // who: 0 enemy rocket (hurts the player), 1 player rocket (hurts enemies, player less), 2 barrel (hurts all)
-function explode(x, y, z, r, d, who) {
+export function explode(x, y, z, r, d, who) {
   FX.boom(x, y, z, r);
   sfx(4, x, y, z);
   const pd = hypot(pl.x - x, pl.y + .9 - y, pl.z - z);

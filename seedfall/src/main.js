@@ -1,6 +1,6 @@
 import { cv } from './gl.js';
 import * as R from './render.js';
-import { G, pl, IN, update, draw, newRun, loadFloor, setW, upChoices, UP } from './game.js';
+import { G, pl, IN, update, draw, newRun, setW, upChoices, take } from './game.js';
 import { hud, show, minimap, titleHTML, pauseHTML, deadHTML, upHTML } from './hud.js';
 import { audioInit, mute, sfx } from './audio.js';
 import { L } from './level.js';
@@ -24,12 +24,13 @@ const unlock = () => document.exitPointerLock && document.exitPointerLock();
 let best = 0;
 try { best = +localStorage.sfb || 0; } catch (e) { }
 function title() { G.st = 0; newRun(); show(titleHTML(seedS, best), 0); }
-function start() { audioInit(); if (G.time || G.st == 3) newRun(); G.st = 1; show(''); lock(); }
-function choose(i) { UP[i][2](); sfx(20); G.floor++; loadFloor(); G.st = 1; show(''); lock(); }
+function start() { audioInit(); if (G.time || G.st == 3 || G.st == 5) newRun(); G.st = 1; show(''); lock(); }
+function choose(i) { take(i); if (G.st == 1) { show(''); lock(); } else screens(); }
 let choices;
 function screens() {      // called after update when the state changed
   if (G.st == 3) { unlock(); if (G.floor > best) { best = G.floor; try { localStorage.sfb = best; } catch (e) { } } show(deadHTML(seedS, best), 0); }
   if (G.st == 2) { unlock(); show(upHTML(choices = upChoices())); }
+  if (G.st == 5) { unlock(); show(deadHTML(seedS, best).replace('Signal lost', 'Core offline'), 0); }
 }
 const O = document.getElementById('o');
 O.onclick = (e) => {
@@ -38,7 +39,7 @@ O.onclick = (e) => {
   if (G.st == 0) start();
   else if (G.st == 4) { G.st = 1; show(''); lock(); }
   else if (G.st == 2 && k) choose(+k.dataset.i);
-  else if (G.st == 3) {
+  else if (G.st == 3 || G.st == 5) {
     if (t.id == 'cl') { try { navigator.clipboard.writeText(location.href); t.textContent = 'Copied'; } catch (e) { } }
     else if (t.id == 'ns') { setSeed(); start(); }
     else if (t.id == 'rt') start();
@@ -82,7 +83,7 @@ let scale = 1, lt = 0, fr = 0, acc = 0, good = 0;
 function size() { cv.width = innerWidth * scale | 0; cv.height = innerHeight * scale | 0; }
 onresize = size; size();
 title();
-if (DEBUG) debugInit({ start: () => { audioInit(); if (G.time || G.st == 3) newRun(); G.st = 1; show(''); }, choose, title, K, screens, getChoices: () => choices });
+if (DEBUG) debugInit({ start: () => { audioInit(); if (G.time || G.st == 3 || G.st == 5) newRun(); G.st = 1; show(''); }, choose, title, K, screens, getChoices: () => choices });
 
 function loop(now) {
   requestAnimationFrame(loop);
