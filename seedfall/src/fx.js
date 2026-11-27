@@ -28,16 +28,18 @@ export function gib(n, x, y, z, c) {
 export function boom(x, y, z, r) {
   // white core, fire balls, smoke that stays, sparks, a ring on the floor
   spawn(x, y, z, 0, 0, 0, .12, r * .7, 6, 4, 2, 0, -.01);
-  burst(9, x, y, z, r * 2, .55, r * .42, 3.4, 1.5, .3, 0, -2, 0, 1);
-  burst(6, x, y, z, r * 1.2, .8, r * .5, 1.6, .45, .08, 0, -3, 0, 1);
+  burst(9, x, y, z, r * 2, .5, r * .42, 6, 3, 1, 0, -2, 0, 1);
+  burst(7, x, y, z, r * 1.3, .8, r * .5, 1.2, .3, .05, 0, -3, 0, 1);
+  // spark streaks
+  for (let i = 0; i < 7; i++) { const u = rnd() * 6.283, v = rnd() * 1.2 - .2, l = r * (.8 + rnd() * .9); beam(x, y, z, x + Math.cos(u) * l, y + v * l, z + Math.sin(u) * l, .03, 5, 2.6, .8, .18); }
   burst(7, x, y, z, r * .8, 2.2, r * .55, .012, .011, .01, .7, -1.2, 0, 1);
   burst(26, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
-  flash(x, y, z, r * 2.4, 3.6, 1.5, .4, .4);
+  flash(x, y, z, r * 1.6, 2, .85, .25, .25);
   const f = fh(x, z);
   if (y - f < 1.5 && f < 90) { decal(x, f, z, 0, 1, 0, r * .6); ring(x, f + .05, z, r * 1.6, 1.5, .8, .3); }
 }
 // ring on the floor that grows to radius r
-export function ring(x, y, z, r, cr, cg, cb) { rings.push([x, y, z, r, cr, cg, cb, .45]); }
+export function ring(x, y, z, r, cr, cg, cb) { rings.push([x, y, z, r, cr, cg, cb, .3]); }
 // lightning: a chain of short beams with random offsets
 export function arc(ax, ay, az, bx, by, bz) {
   let px = ax, py = ay, pz = az;
@@ -89,7 +91,7 @@ export function step(dt) {
     return (l[7] -= dt) > 0;
   });
   rings = rings.filter((g) => {
-    const f = g[7] / .45; R.part(g[0], g[1], g[2], g[3] * (1 - f) + .1, g[4] * f, g[5] * f, g[6] * f, 0, 0, 1, 0, 4);
+    const f = g[7] / .3; R.part(g[0], g[1], g[2], g[3] * (1 - f) + .1, g[4] * f, g[5] * f, g[6] * f, 0, 0, 1, 0, 4);
     return (g[7] -= dt) > 0;
   });
   wrecks = wrecks.filter((g) => {

@@ -171,7 +171,7 @@ export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0, cr = 0) {
   d = hit(e, d * (cr ? pl.crit : 1), x, y, z, k, dx, dz);
   wake(e);
   if (d <= 0) return;
-  e.hp -= d; e.h = 1;
+  e.hp -= d; e.h = .5;
   num(e, x, y, z, d, cr);
   FX.burst(cr ? 9 : 5, x, y, z, 5, .35, .04, 4, cr ? 3.5 : 2, .6, 0, 10);
   sfx(cr ? 28 : 6, x, y, z, .5);

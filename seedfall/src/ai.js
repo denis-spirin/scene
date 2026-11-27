@@ -390,7 +390,7 @@ export function enemies(step) {
     if (e.hp <= 0) continue;
     // speed and attack rate: slow, swift elite, enraged matriarch; attack rate also: difficulty, +2.5 % for each floor
     const r = e.r, h = e.hh, fly = FLY(e.tp), slow = e.sl > 0 ? .5 : 1, P = PH[e.tp], q = slow * (e.el == 3 ? 1.4 : 1) * (e.tp == 12 && e.ph ? 1.3 : 1), ft = T[1] ? r : .3;
-    e.t = G.t; e.h = max(0, e.h - dt * 5); e.a = max(0, e.a - dt * 2.5);
+    e.t = G.t; e.h = max(0, e.h - dt * 12); e.a = max(0, e.a - dt * 2.5);
     e.cd -= dt * q * (G.hard ? 1.3 : 1) * (1 + min(G.floor, 16) * .025);
     e.mt -= dt;
     dx = pl.x - e.x; dz = pl.z - e.z; d = hypot(dx, dz) || .01;
@@ -467,7 +467,7 @@ export function drawEnemies(t) {
     if (dx * dx + dz * dz < 4900 && dx * fx + dz * fz > -3 - o.r) {
       trs(M, MD.ID, o.x, o.y, o.z, 0, -o.yaw, 0);
       MD.enemy(o.tp, M, o);   // the model scales itself by e.sz
-      R.part(o.x, ground(o.x, o.z, .1), o.z, o.r * 1.5, 0, 0, 0, .6, 0, 1, 0, 1);
+      R.part(o.x, ground(o.x, o.z, .1), o.z, o.r * 1.5, 0, 0, 0, .85, 0, 1, 0, 1);
     }
     // charge glow at the muzzle
     if (o.wu > 0 || o.nb > 0) { R.part(q[0], q[1], q[2], .08 + .3 * k, 2.5 * k, .8 * k, .2 * k, 0); R.light(q[0], q[1], q[2], 1.5 + 3 * k, 2 * k, .6 * k, .15 * k, 1); }
