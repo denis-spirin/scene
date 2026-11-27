@@ -3,6 +3,7 @@ import * as R from './render.js';
 import * as GM from './game.js';
 import * as FX from './fx.js';
 import { L, F, C, RR, DI, FL, W, N, NMAT, THEMES, flood, canStep, DX, DZ } from './level.js';
+import * as LV from './level.js';
 import { custom, box } from './mesh.js';
 import * as MD from './models.js';
 import { m4, trs } from './math.js';
@@ -12,7 +13,7 @@ export function debugInit(api) {
   let fr = 0, view = 0, bot = 0, bt = 0;
   const M = m4(), BD = new Int16Array(N);
   const D = window.D = {
-    ready: 1, R, L, G, GM, MD, pl, api, hold: 0,
+    ready: 1, R, L, G, GM, MD, LV, pl, api, hold: 0,
     cam: R.cam,
     // waits for n rendered frames
     frames: (n) => new Promise((ok) => { const e = fr + n; const w = () => fr >= e ? ok() : setTimeout(w, 30); w(); }),

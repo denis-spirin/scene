@@ -18,6 +18,7 @@ const pL = prog(VS, FS), pI = prog(VS, FS, '#define I\n'), pS = prog(SV, SF), pB
 const fbo = gl.createFramebuffer();
 const emptyVao = gl.createVertexArray();
 let tA, tN, tSh, tLG, tLD, lvVao, lvBuf, lvN = 0;
+const ld = new Float32Array(ML * 8), AL = new Float32Array(32), AC = new Float32Array(24);
 let ms, sc, bl = [], rw = 0, rh = 0;
 const prims = [];
 // instance data: [pass][prim]
@@ -125,9 +126,9 @@ export function setLevel(verts) {
   lvN = verts.length / 8;
 
   // light data + grid
-  const ls = L.lights, ld = new Float32Array(ML * 8), lg = new Uint8Array(N * 8).fill(255), cnt = new Uint8Array(N), seen = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  const ls = L.lights, lg = new Uint8Array(N * 8).fill(255), cnt = new Uint8Array(N), seen = new Int32Array(N).fill(-1), q = new Int32Array(N);
   ls.forEach((l, k) => {
-    ld.set([l.x, l.y, l.z, l.r], k * 4); ld.set([l.col[0] * 5, l.col[1] * 5, l.col[2] * 5, l.f], (ML + k) * 4);
+    ld.set([l.x, l.y, l.z, l.r], k * 4);
     let h = 0, t = 0; const s = (l.z | 0) * W + (l.x | 0); q[t++] = s; seen[s] = k;
     while (h < t) {
       const i = q[h++], x = i % W, z = i / W | 0;
@@ -139,7 +140,6 @@ export function setLevel(verts) {
       }
     }
   });
-  gl.bindTexture(T2, tLD); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
   gl.bindTexture(T2, tLG); gl.texImage2D(T2, 0, gl.RGBA8UI, W * 2, W, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, lg);
 
   // shadow cube maps, 6 faces in a 3x2 atlas for each light
@@ -188,14 +188,16 @@ export function light(x, y, z, r, cr, cg, cb, pri = 0) { dls.push([x, y, z, r, c
 // Discards the per-frame data without drawing (for fast simulation in tests)
 export function drop() { dls.length = pn = 0; for (const p of idata) for (const o of p) o.n = 0; }
 
-function target(w, h) {
+function target(w, h, depth) {
   const t = gl.createTexture(); gl.bindTexture(T2, t); gl.texStorage2D(T2, 1, gl.RGBA16F, w, h); tpar(T2, 1);
   const f = gl.createFramebuffer(); gl.bindFramebuffer(FB, f); gl.framebufferTexture2D(FB, gl.COLOR_ATTACHMENT0, T2, t, 0);
-  return { t, f, w, h };
+  let d;
+  if (depth) { d = gl.createTexture(); gl.bindTexture(T2, d); gl.texStorage2D(T2, 1, gl.DEPTH_COMPONENT24, w, h); tpar(T2); gl.framebufferTexture2D(FB, gl.DEPTH_ATTACHMENT, T2, d, 0); }
+  return { t, f, w, h, d };
 }
 function resize() {
   rw = cv.width; rh = cv.height;
-  if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); for (const o of [sc, ...bl]) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } }
+  if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); for (const o of [sc, ...bl]) { gl.deleteTexture(o.t); gl.deleteTexture(o.d); gl.deleteFramebuffer(o.f); } }
   const sm = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   ms = { f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
   gl.bindFramebuffer(FB, ms.f);
@@ -203,7 +205,7 @@ function resize() {
   gl.framebufferRenderbuffer(FB, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ms.c);
   gl.bindRenderbuffer(gl.RENDERBUFFER, ms.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, sm, gl.DEPTH_COMPONENT24, rw, rh);
   gl.framebufferRenderbuffer(FB, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, ms.d);
-  sc = target(rw, rh);
+  sc = target(rw, rh, 1);
   bl = []; for (let i = 1; i < 6; i++) bl.push(target(Math.max(1, rw >> i), Math.max(1, rh >> i)));
 }
 
@@ -221,7 +223,7 @@ function setMain(p, vp, t) {
   gl.useProgram(p.p);
   gl.uniformMatrix4fv(p.uVP, false, vp);
   gl.uniform3f(p.uCam, cam.x, cam.y, cam.z);
-  gl.uniform3fv(p.uAmb, L.th.amb); gl.uniform4f(p.uFog, ...L.th.fog, .028);
+  gl.uniform3fv(p.uAmb, L.th.amb); gl.uniform4f(p.uFog, ...L.th.fog, .028); gl.uniform3f(p.uLc, L.th.l[0] * 5, L.th.l[1] * 5, L.th.l[2] * 5);
   gl.uniform1f(p.uT, t);
   gl.uniform1i(p.uA, 0); gl.uniform1i(p.uNm, 1); gl.uniform1i(p.uSh, 2); gl.uniform1i(p.uLG, 3); gl.uniform1i(p.uLD, 4);
   gl.uniform4fv(p.uDL, DL); gl.uniform3fv(p.uDC, DC);
@@ -238,6 +240,17 @@ export function render(t) {
   dls.sort((a, b) => key(a) - key(b));
   DL.fill(0);
   for (let i = 0; i < 8 && i < dls.length; i++) { DL.set(dls[i].slice(0, 4), i * 4); DC.set(dls[i].slice(4, 7), i * 3); }
+  // static light colours with flicker; the 8 lights nearest to the camera also glow in the air
+  const air = dls.slice(1);
+  L.lights.forEach((l, k) => {
+    const f = l.f && Math.abs(Math.sin(Math.floor(t * 11) * 12.9898 + l.f) * 43758.5) % 1 < .32 ? .1 : 1, c = [l.col[0] * 5 * f, l.col[1] * 5 * f, l.col[2] * 5 * f];
+    ld.set(c, (ML + k) * 4);
+    air.push([l.x, l.y, l.z, l.r * .6, ...c, 0]);
+  });
+  gl.bindTexture(T2, tLD); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
+  air.sort((a, b) => key(a) - key(b));
+  AL.fill(0);
+  for (let i = 0; i < 8 && i < air.length; i++) { AL.set(air[i].slice(0, 4), i * 4); AC.set(air[i].slice(4, 7), i * 3); }
   dls.length = 0;
 
   gl.bindFramebuffer(FB, ms.f); gl.viewport(0, 0, rw, rh);
@@ -264,7 +277,7 @@ export function render(t) {
   }
   // resolve + bloom
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sc.f);
-  gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   gl.bindVertexArray(emptyVao); gl.useProgram(pB.p); gl.uniform1i(pB.uS, 0); gl.activeTexture(gl.TEXTURE0);
   const pass = (src, dst, mode) => {
@@ -278,7 +291,10 @@ export function render(t) {
   gl.disable(gl.BLEND);
   // final
   gl.bindFramebuffer(FB, null); gl.viewport(0, 0, rw, rh); gl.useProgram(pF.p);
-  gl.bindTexture(T2, sc.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, bl[0].t);
-  gl.uniform1i(pF.uS, 0); gl.uniform1i(pF.uB, 1); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
+  gl.bindTexture(T2, sc.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, bl[0].t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(T2, sc.d);
+  const ty = Math.tan(cam.fov / 2), tx = ty * asp;
+  gl.uniform1i(pF.uS, 0); gl.uniform1i(pF.uB, 1); gl.uniform1i(pF.uD, 2);
+  gl.uniform3f(pF.uCam, cam.x, cam.y, cam.z); gl.uniform3f(pF.uRx, V[0] * tx, V[4] * tx, V[8] * tx); gl.uniform3f(pF.uRy, V[1] * ty, V[5] * ty, V[9] * ty); gl.uniform3f(pF.uRz, -V[2], -V[6], -V[10]);
+  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

@@ -1,5 +1,5 @@
 // Main fragment shader: procedural materials, shadowed static lights from a light grid, dynamic lights, fog.
-uniform vec3 uCam, uAmb;
+uniform vec3 uCam, uAmb, uLc;
 uniform vec4 uFog;
 uniform float uT;
 uniform sampler2DArray uA, uNm;
@@ -73,15 +73,14 @@ void main() {
       vec3 L = lp.xyz - vP;
       float d = length(L);
       if (d > lp.w) continue;
-      float fl = lc.a > 0. ? (fract(sin(floor(uT * 11.) * 12.9898 + lc.a) * 43758.5) > .32 ? 1. : .12) : 1.;
       vec3 e = lit(L, lp.w);
-      if (e.r + e.g + e.b > 0.) c += lc.rgb * fl * dao * e * shd(-L + G * (.03 + .015 * d), float(id));
+      if (e.r + e.g + e.b > 0.) c += lc.rgb * dao * e * shd(-L + G * (.03 + .015 * d), float(id));
     }
   }
   // dynamic lights, no shadow
   for (int i = 0; i < 8; i++) if (uDL[i].w > 0.) c += uDC[i] * lit(uDL[i].xyz - vP, uDL[i].w) * dao;
   // emission
-  c += alb * n.b * vE.x * 9. + vC.rgb * vE.w;
+  c += (m == 8. ? uLc : alb * 9.) * n.b * vE.x + vC.rgb * vE.w;
   c = mix(uFog.rgb, c, exp(-length(uCam - vP) * uFog.a));
   o = vec4(c, 1);
 }

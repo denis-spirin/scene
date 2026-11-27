@@ -11,7 +11,8 @@ const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c
 const rseed = () => Math.random().toString(36).slice(2, 8);
 let seedS;
 function setSeed(s) {
-  seedS = (s || rseed()).toUpperCase();
+  // letters and digits only: the seed comes from the URL and goes into HTML
+  seedS = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || rseed().toUpperCase();
   try { history.replaceState(0, '', '#' + seedS); } catch (e) { }
   G.seed = hash(seedS);
 }

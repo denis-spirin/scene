@@ -34,7 +34,7 @@ export function canStep(i, d) {
   const x = i % W + DX[d], z = (i / W | 0) + DZ[d];
   if (x < 0 || z < 0 || x >= W || z >= W) return 0;
   const j = z * W + x;
-  if (solid(j)) return 0;
+  if (solid(j) || RR[i] && (RD[i] ^ d) & 1 || RR[j] && (RD[j] ^ d) & 1) return 0;   // stairs: only along their axis
   const a = ef(i, d), b = ef(j, d + 2 & 3);
   return Math.abs(a - b) <= .3 && Math.min(C[i], C[j]) - Math.max(a, b) >= 1.9;
 }
@@ -211,6 +211,7 @@ function build(R, floor) {
   const r0 = live[0];
   L.sx = r0.cx | 0; L.sz = r0.cz | 0; L.sx += .5; L.sz += .5; L.sy = r0.y;
   keep((L.sz | 0) * W + (L.sx | 0), 1);
+  if (boss) keep((live[1].cz | 0) * W + (live[1].cx | 0), 4);
 
   // --- room features
   const flat = (i, r) => F[i] == r.y && !RR[i] && !(FL[i] & 8);
@@ -294,7 +295,7 @@ function build(R, floor) {
   if (boss) {
     const r = live[1];
     sp.push({ t: 'e4', x: r.cx, y: r.y, z: r.cz });
-    sp.push({ t: 'exit', x: r.cx + .5, y: r.y, z: r.z + 2.5 });
+    if (!add('exit', r)) return 0;
     for (const t of ['hp', 'hp', 'ar', 'a1', 'a2', 'a2', 'a3', 'a3']) add(t, r);
     for (const t of ['hp', 'ar', 'a1', 'a2', 'a3']) add(t, r0);
   } else {
