@@ -144,7 +144,7 @@ export function debugInit(api) {
         });
       } else if (view.kind == 'w') {
         trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);
-        PR.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), t, s.o);
+        PR.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), s.t ?? t, s.o);
       } else if (view.kind == 'p' || view.kind == 'o') {
         c.y = 1; c.pitch = -.2;
         trs(M, MD.ID, c.x, 0, c.z - (s.d || 1.8), 0, s.yaw ?? .5, 0);

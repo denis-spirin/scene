@@ -1,135 +1,535 @@
-// Procedural models, part 2: weapons (view model), pickups, props.
-import { P, J, B, Q, setup, E, O, D, K, W, L, C, R, G, Y, U } from './models.js';
+// Procedural models, part 2: weapons (view model with hands), pickups, props.
+import { P, J, B, setup, ID, O, D, K, W, C, R, G, Y, U } from './models.js';
+import { m4, trs } from './math.js';
 
-const { sin, cos, abs, PI } = Math, H = PI / 2;
-// muzzle position of each weapon in the camera frame
-export const WMUZ = [[.136, -.151, -.517], [.107, -.179, -.827], [.117, -.193, -.864], [.147, -.21, -.821], [.117, -.193, -.864], [.117, -.193, -.864]];
-
-// weapon parts (view model and world pickup). y: type, g: frame, k: recoil, t: time
-function gun(y, g, k, t) {
-  if (y == 0) {
-    Q(J(g, 0, 0, k * .05), /*@pslide
-0 0 0  0 3 -3  0 0 0  6 6 22
-0 2 0  0 7 -3  0 0 0  3 1 20
-0 2 0  0 8 -13  0 0 0  1 2 2
-0 2 1  2 8 7  0 0 0  1 2 2
-2 2 0  0 3 -15  16 0 0  4 2 4
-1 7 1  1 4 8  0 0 0  1 1 1
-*/'(SVPSSS..>8SZPSSS+)<8S[FSSS)**<U[ZSSS)**:SVDdSS,*,fTW[SSS)))', .01);
-    Q(g, /*@pistol
-0 1 0  0 -1 -2  0 0 0  5 3 20
-0 2 0  0 -9 6  3 0 0  5 15 7
-0 2 0  0 -4 -1  0 0 0  2 3 5
-0 2 0  0 5 9  -3 0 0  2 3 2
-0 7 1  3 -1 -6  0 0 0  1 1 6
-*/'0SRQSSS-+<8SJYVSS-7/8SORSSS*+-8SX]PSS*+*eVRMSSS)).', .01);
-  } else if (y == 1) {
-    Q(g, /*@shotgun
-0 0 0  0 0 4  0 0 0  9 10 24
-2 2 1  2 2 -24  16 0 0  5 34 5
-0 2 0  0 6 -14  0 0 0  2 1 38
-2 3 1  2 2 -38  16 0 0  6 3 6
-2 10 0  -5 -1 3  0 0 16  3 1 3
-2 10 0  -5 -1 -1  0 0 16  3 1 3
-2 10 0  -5 -1 -5  0 0 16  3 1 3
-0 5 0  0 -4 24  3 0 0  7 9 16
-0 2 0  0 -6 6  0 0 0  2 3 5
-*/'(SSWSSS12@>UU;dSS-J-8SYESSS*)NFUU-dSS.+.{NRVSSd+)+{NRRSSd+)+{NRNSSd+)+PSOlVSS/188SMYSSS*+-', .01);
-    B(0, g, 0, -.03, -.2 + sin(k * PI) * .07, .08, .05, .15, W, 17);
-    for (const s of [-1, 1]) P(2, g, s * .02, .02, -.43, H, 0, 0, .046, .01, .046, O, 19, k * 8);
-  } else if (y == 2) {
-    Q(g, /*@pulse
-0 0 0  0 0 0  0 0 0  8 9 40
-0 1 0  0 5 8  0 0 0  4 2 16
-2 2 0  0 1 -30  16 0 0  4 26 4
-0 1 1  3 1 -32  0 0 0  1 3 18
-0 2 0  0 -9 8  3 0 0  4 13 6
-2 9 0  0 -8 -4  0 0 0  4 10 4
-0 2 0  0 8 2  0 0 0  3 3 14
-2 9 0  0 8 -6  16 0 0  2 1 2
-*/'(SSSSSS01P0SX[SSS,*8:ST5dSS,B,4VT3SSS)+:8SJ[VSS,5.sSKOSSS,2,8S[USSS++6sS[MdSS*)*', .01);
-    B(0, g, -.041, .01, -.02, .005, .06, .3, W, 11, 0, 2);
-    for (let i = 0; i < 3; i++) P(2, g, 0, .01, -.22 - i * .06, H, 0, 0, .07, .02, .07, C, 19, 1.5 + sin(t * 6 - i * 2) + k * 4);
-    P(3, g, 0, .01, -.44, -H, 0, 0, .05, .05, .05, C, 19, 2 + k * 6);
-  } else {
-    Q(g, /*@rocket
-2 0 0  0 0 -10  16 0 0  13 60 13
-2 3 0  0 0 -30  16 0 0  14 6 14
-2 3 0  0 0 14  16 0 0  14 3 14
-2 2 0  0 0 -40  16 0 0  15 5 15
-0 2 0  0 -11 -2  3 0 0  4 12 5
-0 2 0  0 -10 -24  3 0 0  4 10 4
-0 1 0  -8 7 -15  0 0 0  5 5 8
-0 7 0  -8 7 -20  0 0 0  4 4 1
-1 7 0  -4 6 -12  0 0 0  1 1 1
-1 7 0  -4 6 -9  0 0 0  1 1 1
-1 7 0  -4 6 -6  0 0 0  1 1 1
-*/'*SSIdSS5e5BSS5dSS6.6BSSbdSS6+6:SS+dSS7-78SHQVSS,4-8SI;VSS,2,0KZDSSS--0aKZ?SSS,,)bOYGSSS)))bOYJSSS)))bOYMSSS)))', .01);
-    P(3, g, 0, 0, -.42 + k * .25, -H, 0, 0, .09, .1, .09, O, 19, 3);
+const { sin, abs, max, PI } = Math, H = PI / 2, RU = PI / 32;
+const MG = [1, .2, .85], WH = [.75, .88, 1], A = [W, 12, 0];
+// palette of the packed parts: [colour (0 = tint), material, glow]. Slot 3 (A) is set by V() before the parts that use it.
+const PA = [[0], [[.45, .47, .5], 13], [[.12, .12, .13], 13], A, [W, 7], [[.3, .26, .19], 0], [[.3, .32, .25], 12], [O, 19, 3], [C, 19, 2.5], [W, 13], [[.12, .13, .12], 0]];
+const V = (c, g = 0, m = 19) => { A[0] = c; A[1] = m; A[2] = g; };
+// Packed static parts, like Q in models.js but 9 characters for each part (no z rotation) and this palette.
+// Encoder: node tools/propgen.mjs. Row: pr palette mirror x y z rx ry sx sy sz.
+// m = -1 mirrors the whole set at x = 0 (left hand).
+function q(F, s, k = .01, m = 1) {
+  for (let i = 0; i < s.length;) {
+    const r = () => { const c = s.charCodeAt(i++); return c - 40 - (c > 92) }, g = () => r() - 43,
+      a = r(), p = PA[a >> 3], x = g() * k * m, y = g() * k, z = g() * k, u = g() * RU, v = g() * RU * m,
+      sx = r() * k, sy = r() * k, sz = r() * k;
+    for (let n = a & 4 ? -1 : 1; n < 2; n += 2) P(a & 3, F, n * x, y, z, u, n * v, 0, sx, sy, sz, p[0], p[1], p[2]);
   }
 }
 
-const WT = [.13, .14, .16];
-// placement for each weapon: x, y, z, recoil kick back, recoil pitch
-const WP = [[.15, -.18, -.36, .05, .25], [.15, -.2, -.42, .1, .35], [.16, -.2, -.4, .06, .15], [.19, -.21, -.4, .12, .3]];
+// Gloved hand around a grip: origin at the grip centre, grip axis y, fingers wrap the front (-z), back of the hand at +x.
+// m = -1: left hand. Then the forearm, which leaves the frame towards the bottom of the screen.
+function hand(f, m) {
+  q(f, /*@hand
+0 5 0  5 1 -1  0 0  4 15 14
+2 5 0  1 -2 6  0 0  9 13 5
+2 5 0  1 2 -6  -16 16  4 9 4
+2 5 0  1 -2 -6  -16 16  4 9 4
+2 5 0  1 -6 -6  -16 16  3 8 3
+1 5 0  -3 2 -6  0 0  4 4 4
+1 5 0  -3 -2 -6  0 0  4 4 4
+1 5 0  -3 -6 -6  0 0  3 3 3
+2 5 0  -4 2 -3  16 0  4 6 4
+2 5 0  -4 -2 -3  16 0  4 6 4
+2 5 0  -4 -6 -3  16 0  3 5 3
+2 5 0  3 7 -9  16 2  3 7 3
+2 5 0  1 6 -13  4 0  3 4 3
+1 5 0  -3 5 4  0 0  6 7 6
+2 5 0  -4 7 0  16 -1  4 8 4
+2 5 0  -4 8 -6  15 0  3 6 3
+0 6 0  7 1 -2  0 0  2 12 9
+*/'PXTRSS,76RTQYSS15-RTUMCd,1,RTQMCd,1,RTMMCd+0+QPUMSS,,,QPQMSS,,,QPMMSS+++ROUPdS,.,ROQPdS,.,ROMPdS+-+RVZJdU+/+RTYFWS+,+QPXWSS./.ROZSdR,0,RO[McS+.+XZTQSS*41', .005, m);
+  q(J(f, m * .014, -.05, .04, 2.16, m * .39), /*@arm
+2 6 0  0 0 0  0 0  13 8 12
+2 2 0  0 5 0  0 0  14 2 13
+2 10 0  0 40 0  0 0  14 80 13
+0 6 0  0 30 -7  0 0  10 40 2
+0 8 0  0 30 -8  0 0  2 24 1
+*/'ZSSSSS504:SXSSS6*5{S|SSS6y5XSrLSS2P*iSrKSS*@)', .005, m);
+}
 
-// View-model weapon. type: 0 pistol, 1 shotgun, 2 pulse rifle, 3 launcher.
-// M: camera frame (camera at the origin, looks along -z). k: recoil 0..1 (1 = just fired). b: walk bob phase. t: time.
-export function weapon(type, M, k, b, t, o) {
-  setup(1, WT);
-  if (type > 3) type = 2;   // placeholder for the lance and the arc caster
-  const p = WP[type], g = J(M, p[0] + cos(b) * .008, p[1] + abs(sin(b)) * .012 + k * .02, p[2] + k * p[3], k * p[4], .1);
-  gun(type, g, k, t);
+
+// Weapon parts in the gun frame (origin at the grip centre, bore along -z). y: type, g: frame, k: recoil (spring value),
+// t: time, c: alt charge. Returns the frame that carries the left hand (0 for the one-handed sidearm).
+function gun(y, g, k, t, c) {
+  V(WP.slice(y * 17 + 11, y * 17 + 14), 0, 12);
+  if (y == 0) {
+    q(g, /*@pistol
+0 0 0  0 10 -9  0 0  7 6 32
+0 2 0  0 7 -20  0 0  6 2 14
+0 2 0  0 5 -11  0 0  2 1 8
+0 2 0  0 7 -15  0 0  2 4 1
+0 9 0  0 7 -11  3 0  1 3 1
+0 2 0  0 0 2  -3 0  6 20 9
+0 3 1  3 0 2  -3 0  1 16 7
+0 9 0  0 -10 5  -3 0  7 2 11
+0 0 0  0 9 7  0 0  6 2 3
+2 9 0  0 16 -30  16 0  4 10 4
+0 8 0  -4 11 -4  0 0  1 1 8
+*/'(S^JSS/.H8SZ?SS.*68SXHSS*)08SZDSS*,)qSZHVS)+)8SSUPS.<1DVSUPS)8/qSIXPS/*3(S]ZSS.*+sSd5dS,2,iO_OSS))0', .005);
+    // the slide moves with the recoil; its charge line and the sights brighten while the alt fire charges
+    V(O, 1 + c * 6);
+    q(J(g, 0, 0, k * .04), /*@slide
+0 1 0  0 16 -10  0 0  8 7 34
+0 1 0  0 16 -30  0 0  9 8 6
+0 2 1  4 17 -30  0 0  1 2 4
+0 2 0  0 20 -10  0 0  3 1 30
+0 2 1  4 16 2  0 0  1 5 1
+0 2 0  0 20 5  0 0  6 2 2
+1 3 1  2 21 6  0 0  1 1 1
+0 2 0  0 21 -30  0 0  1 2 2
+1 3 0  0 22 -30  0 0  1 1 1
+0 3 0  -4 14 -14  0 0  1 1 20
+*/'0SdISS0/J0Sd5SS10.<We5SS)*,8ShISS+)F<WdUSS)-)8ShXSS.**EUiYSS)))8Si5SS)**ASj5SS)))@ObESS))<', .005);
+    // emitter fins open while it charges, the charge glows at the muzzle
+    for (let i = 0; i < 4; i++) P(0, J(g, 0, .08, -.16, 0, 0, i * H + PI / 4), 0, .021 + c * .01, -.012, c * .6, 0, 0, .012, .004, .045, D, 13);
+    if (c) { const r = .008 + c * .03; B(1, g, 0, .08, -.19 - c * .01, r, r, r, WH, 19, 2 + c * 8); }
+    return 0;
+  }
+  if (y == 1) {
+    q(g, /*@shotgun
+0 0 0  0 6 -2  0 0  7 8 22
+0 2 0  0 10 -2  0 0  3 1 18
+0 3 1  4 7 4  0 0  1 2 8
+2 1 1  2 8 -31  16 0  4 38 4
+0 2 0  0 10 -31  0 0  2 1 38
+0 2 0  0 8 -41  0 0  9 6 3
+2 1 0  0 3 -27  16 0  4 30 4
+2 3 0  -5 6 -8  0 0  2 6 2
+2 3 0  -5 6 -6  0 0  2 6 2
+2 3 0  -5 6 -4  0 0  2 6 2
+0 2 0  -4 6 -5  0 0  1 4 9
+0 2 0  0 0 1  -3 0  3 10 5
+0 0 0  0 3 11  -2 0  6 7 12
+0 2 0  0 1 -6  0 0  1 1 5
+*/'(SYQSS/0>8S^QSS+):DWZWSS)*06U[4dS,N,8S^4SS*)N8S[*SS1.+2SV8dS,F,BNYKSS*.*BNYMSS*.*BNYOSS*.*8OYNSS),18SSTPS+2-(SV_QS./48STMSS))-');
+    // the pump cycles while k falls; the muzzles glow after the shot
+    const p = J(g, 0, 0, k < .8 && k > .2 ? sin((.8 - k) / .6 * PI) * .07 : 0);
+    q(p, /*@pump
+0 2 0  0 3 -27  0 0  8 5 15
+0 3 1  4 3 -31  0 0  1 4 1
+0 3 1  4 3 -27  0 0  1 4 1
+0 3 1  4 3 -23  0 0  1 4 1
+0 2 0  0 -4 -27  3 0  3 9 4
+*/'8SV8SS0-7DWV4SS),)DWV8SS),)DWV<SS),)8SO8VS+1,');
+    V(O, k * 8);
+    q(J(g, 0, 0, -.4), /*@sgfront
+2 9 1  2 8 -9  16 0  5 2 5
+2 3 1  2 8 -10  16 0  4 1 4
+1 8 0  0 11 -7  0 0  1 1 1
+*/'wU[JdS-*-FU[IdS,),jS_LSS)))');
+    return p;
+  }
+  if (y == 2) {
+    q(g, /*@pulse
+0 0 0  0 6 -4  0 0  7 9 30
+0 2 0  0 11 -6  0 0  3 2 22
+0 2 0  0 13 1  0 0  4 3 5
+0 8 0  0 14 -2  0 0  3 2 1
+2 2 0  0 7 -27  16 0  6 18 6
+2 9 0  0 7 -37  16 0  4 3 4
+0 2 0  0 0 8  -3 0  4 9 4
+0 2 0  0 0 1  -3 0  3 10 5
+0 2 0  0 1 -14  0 0  6 3 12
+0 2 0  0 -4 -15  3 0  3 9 4
+0 0 0  0 4 13  -1 0  6 9 8
+0 3 1  4 7 -6  0 0  1 3 14
+0 8 0  -3 11 6  0 0  1 1 4
+*/'(SYOSS/1F8S_MSS+*>8SaTSS,+-iSbQSS+*):SZ8dS.:.sSZ.dS,+,8SS[PS,1,8SSTPS+2-8STESS.+48SODVS+1,(SWaRS.10DWZMSS)+6iP_YSS)),');
+    // coils pulse, the vents on top heat up with each shot
+    for (let i = 0; i < 3; i++) {
+      P(2, g, 0, .07, -.22 - i * .05, H, 0, 0, .075, .015, .075, C, 19, 1.5 + sin(t * 6 - i * 2) + k * 4);
+      B(0, g, 0, .101, -.08 - i * .03, .02, .004, .012, [.4, .08, .02], 19, k * 12);
+    }
+    return g;
+  }
+  if (y == 3) {
+    q(g, /*@rocket
+2 0 0  0 9 -4  16 0  13 66 13
+2 9 0  0 9 -36  16 0  15 4 15
+2 2 0  0 9 -38  16 0  10 1 10
+2 9 0  0 9 6  16 0  14 2 14
+2 4 0  0 9 -27  16 0  14 3 14
+0 2 0  0 3 -2  0 0  5 5 14
+0 2 0  0 0 1  -3 0  3 10 5
+0 2 0  0 -1 -24  2 0  4 10 4
+0 2 0  -9 14 -14  0 0  4 5 8
+0 7 0  -9 15 -10  0 0  3 3 1
+*/'*S]OdS5k5sS]/dS7,7:S]-dS2)2sS]YdS6*6JS]8dS6+68SVQSS--68SSTPS+2-8SR;US,2,8JbESS,-0aJcISS++)');
+    // the drum turns one chamber while k falls (six-fold, so the jump at the next shot does not show); the next rocket slides in
+    q(J(g, 0, .09, -.12, 0, 0, (1 - k) * PI / 3), /*@drum
+2 1 0  0 0 0  16 0  17 10 17
+2 7 1  6 0 -5  16 0  4 1 4
+2 7 1  3 5 -5  16 0  4 1 4
+2 7 1  3 -5 -5  16 0  4 1 4
+*/'2SSSdS929gYSNdS,),gVXNdS,),gVNNdS,),');
+    P(3, g, 0, .09, -.385 + k * .1, -H, 0, 0, .085, .07, .085, O, 19, 2.5);
+    return g;
+  }
+  if (y == 4) {
+    q(g, /*@lance
+0 0 0  0 6 -2  0 0  6 9 26
+2 2 0  0 13 -6  16 0  3 14 3
+2 9 0  0 13 -13  16 0  4 1 4
+0 2 0  0 10 -5  0 0  2 3 6
+0 2 0  0 0 1  -3 0  3 10 5
+0 2 0  0 2 -12  0 0  5 4 10
+0 2 0  0 -3 -13  3 0  3 9 4
+0 3 1  3 6 -4  0 0  1 4 16
+*/'(SYQSS.1B:SaMdS+6+sSaFdS,),8S^NSS*+.8SSTPS+2-8SUGSS-,28SPFVS+1,DVYOSS),8');
+    q(J(g, 0, 0, -.4), /*@rails
+0 9 1  3 7 3  0 0  1 5 54
+0 1 0  0 10 4  0 0  8 1 2
+0 1 0  0 10 -14  0 0  8 1 2
+0 1 0  0 4 4  0 0  8 1 2
+0 1 0  0 4 -14  0 0  8 1 2
+0 3 1  3 7 -24  0 0  2 6 2
+*/'uVZVSS)-_0S^WSS0)*0S^ESS0)*0SWWSS0)*0SWESS0)*DVZ;SS*.*');
+    // a green pulse runs along the rails after the shot
+    for (let i = 0; i < 6; i++) B(0, g, 0, .052, -.15 - i * .09, .046, .006, .07, G, 19, .8 + (k > 0) * 8 * max(0, 1 - abs(i / 5 - (1 - k) * 1.3) * 3));
+    return g;
+  }
+  q(g, /*@arc
+0 0 0  0 6 -2  0 0  7 9 22
+2 9 0  0 7 -18  16 0  3 16 3
+2 3 0  0 7 -12  16 0  7 1 7
+2 3 0  0 7 -14  16 0  7 1 7
+2 3 0  0 7 -16  16 0  7 1 7
+2 3 0  0 7 -18  16 0  7 1 7
+2 2 0  0 7 -25  16 0  6 3 6
+0 2 0  0 0 1  -3 0  3 10 5
+0 2 0  0 1 -10  0 0  6 3 10
+0 2 0  0 -4 -11  3 0  3 9 4
+0 2 1  4 9 -2  0 0  1 2 16
+*/'(SYQSS/1>sSZAdS+8+BSZGdS/)/BSZEdS/)/BSZCdS/)/BSZAdS/)/:SZ:dS.+.8SSTPS+2-8STISS.+28SOHVS+1,<W]QSS)*8');
+  // three prongs around a flickering spark ball, with arcs from the ball to the prong tips
+  const f = sin(t * 37) * sin(t * 23), r = .028 + f * .006 + k * .012;
+  V(C, 2 + k * 4);
+  for (let i = 0; i < 3; i++) {
+    const a = J(g, 0, .07, -.26, 0, 0, i * 2.09);
+    q(a, /*@prong
+0 1 0  0 6 -10  3 0  2 2 21
+1 3 0  0 9 -20  0 0  4 4 4
+*/'0SYIVS**=AS]?SS,,,', .005);
+    if (k > 0 || f > .3) P(0, a, 0, .022, -.1, 0, 0, sin(t * 71 + i * 3) * .4, .003, .045, .003, WH, 19, 6);
+  }
+  B(1, g, 0, .07, -.36, r, r, r, WH, 19, 3 + f * 2 + k * 8);
+  return g;
+}
+
+// 17 values for each weapon: placement in the camera frame (x, y, z, yaw), recoil kick back and pitch, muzzle y and z in the gun frame,
+// body paint (palette 0), accent colour (palette 3), left hand y, z and tilt on the frame that gun() returns
+const WP = [...'<8ND,60;789yK0(((<=Z<0F0[<;6o0--CF<<X<,4/O`cg2U`-7F=>X:2A1P:<4oU0)@<;<Z82</j467<Z<,5F<<X<+0/M45:oN7-3F'].map((c, i) => (c.charCodeAt() - 40 - (c > '\\')) * (49286 >> i % 17 & 1 ? -.01 : .01));
+const T1 = m4();
+// muzzle in the camera frame for a gun pose
+const muz = (p, x = p[0], y = p[1], z = p[2], a = 0, b = p[3], c = 0) => { trs(T1, ID, x, y, z, a, b, c); trs(T1, T1, 0, p[6], p[7]); return [T1[12], T1[13], T1[14]]; };
+// muzzle position of each weapon in the camera frame (rest pose at start; weapon() keeps it on the drawn barrel end)
+export const WMUZ = [0, 1, 2, 3, 4, 5].map((i) => muz(WP.slice(i * 17)));
+
+// View-model weapon. M: camera frame (camera at the origin, looks along -z). k: recoil 0..1 (1 = just fired). b: walk bob phase.
+// t: time. o: { c: alt charge 0..1, sx, sy: sway, m: melee swing 0..1, z: zoom 0..1 }
+export function weapon(type, M, k, b, t, { c = 0, sx = 0, sy = 0, m = 0, z = 0 } = {}) {
+  const p = WP.slice(type * 17), s = sin(m * PI), r = sin(k * k * 2.6),
+    x = p[0] * (1 - z) + sin(b) * .01 - sx * .3, y = p[1] - z * .09 - abs(sin(b)) * .012 + sin(t * 1.7) * .003 + r * .01 - sy * .3 - s * .06,
+    w = p[2] + r * p[4], a = r * p[5] + sin(t * 1.7 - .6) * .01 - sy - s * .3, u = p[3] * (1 - z) + sx, v = sin(b) * .03 + s * .2;
+  setup(1, p.slice(8, 11));
+  WMUZ[type] = muz(p, x, y, w, a, u, v);
+  const g = J(M, x, y, w, a, u, v), f = gun(type, g, r, t, c);
+  hand(J(g, 0, 0, 0, -.295), 1);
+  // melee: the left fist with a short blade swings in from the left and back; else the left hand holds the fore-grip
+  if (m) {
+    const h = J(M, -.3 + s * .26, -.24 + s * .14, -.36 - s * .08, .4 - s * .6, s * .5, .6 - s * 1.4);
+    hand(h, -1);
+    q(h, /*@blade
+0 9 0  1 20 -2  0 0  1 26 5
+0 8 0  1 20 -5  0 0  1 24 1
+*/'qThQSS)B-iThNSS)@)', .005, -1);
+  } else if (f) hand(J(f, 0, p[14], p[15], p[16]), -1);
   setup();
 }
 
-const PC = { hp: G, ar: U, a1: R, a2: C, a3: O, w1: R, w2: C, w3: O, key: Y };
-// Pickup. type: 'hp','ar','a1','a2','a3','w1','w2','w3','key'. M: frame at the floor. t: time.
+// Item of a pickup or of a shop hologram in the hover frame h. c: colour.
+function item(y, h, t, n, c) {
+  V(c, 3);
+  if (y == 'hp') {
+    if (n == 1) q(h, /*@shard
+3 3 0  0 7 0  0 0  12 14 12
+3 3 0  0 -7 0  32 0  12 14 12
+*/'CSZSSS464CSLStS464');
+    else q(h, /*@hp
+2 9 0  0 0 0  -16 16  20 30 20
+1 9 1  15 0 0  0 0  20 20 20
+2 2 1  10 0 0  -16 16  22 3 22
+0 3 0  0 0 0  0 0  15 5 23
+0 3 0  0 0 0  0 0  5 15 23
+*/'sSSSCd<F<vcSSSS<<<>^SSCd>+>@SSSSS7-?@SSSSS-7?');
+  } else if (y == 'ar') q(h, /*@ar
+0 0 0  0 6 0  0 0  36 20 5
+0 0 0  0 -6 0  -8 16  5 24 24
+0 0 1  17 4 1  0 -3  8 22 4
+0 3 1  7 -2 -3  -8 16  2 4 18
+0 3 0  0 9 -3  0 0  26 2 2
+*/'(SYSSSL<-(SMSKd-@@,eWTSP0>,DZQPKd*,:@S]PSSB**');
+  else if (y == 'a') {
+    if (n == 1) q(h, /*@shells
+2 0 1  4 2 0  0 0  8 18 8
+2 0 1  13 2 0  0 0  8 18 8
+2 9 1  4 -8 0  0 0  9 4 9
+2 9 1  13 -8 0  0 0  9 4 9
+0 2 0  0 -3 0  0 0  36 5 10
+0 3 0  0 8 0  0 0  37 2 9
+*/'.WUSSS0:0.aUSSS0:0wWKSSS1,1waKSSS1,18SPSSSL-2@S[SSSM*1');
+    else if (n == 2) q(h, /*@cells
+2 8 1  7 0 0  0 0  11 26 11
+2 1 1  7 14 0  0 0  13 4 13
+2 1 1  7 -14 0  0 0  13 4 13
+*/'oZSSSS3B36ZbSSS5,56ZESSS5,5');
+    else if (n == 3) q(h, /*@rockets
+2 9 1  7 -4 0  0 0  9 26 9
+3 7 1  7 13 0  0 0  9 10 9
+0 2 1  7 -16 0  0 0  14 4 1
+0 1 0  0 -6 0  0 0  24 4 12
+*/'wZOSSS1B1hZaSSS121<ZCSSS6,)0SMSSS@,4');
+    else q(h, /*@slugs
+0 1 0  0 0 0  0 0  34 22 9
+0 9 0  0 12 0  0 0  36 2 10
+0 3 1  4 0 -5  0 0  3 16 1
+0 3 1  12 0 -5  0 0  3 16 1
+0 3 1  4 0 5  0 0  3 16 1
+0 3 1  12 0 5  0 0  3 16 1
+*/'0SSSSSJ>1qS`SSSL*2DWSNSS+8)D`SNSS+8)DWSXSS+8)D`SXSS+8)');
+  } else if (y == 'w') {
+    setup(0, WP.slice(n * 17 + 8, n * 17 + 11), 1.7);
+    gun(n, J(h, 0, -.05, -(WP[n * 17 + 7] / 2 + .05)), 0, t, 0);
+  } else if (y == 'key') {
+    // amber crystal through a key card, a ring of lights and a beam to the ceiling
+    q(h, /*@key
+3 3 0  0 14 0  0 0  24 28 24
+3 3 0  0 -14 0  32 0  24 28 24
+0 2 0  0 0 0  0 0  34 20 2
+0 3 0  0 6 0  0 0  30 3 3
+*/'CSbSSS@D@CSEStS@D@8SSSSSJ<*@SYSSSF++');
+    q(J(h, 0, 0, 0, .3, -t * 3), /*@kring
+1 3 1  32 0 0  0 0  4 4 4
+1 3 0  0 0 32  0 0  4 4 4
+1 3 0  0 0 -32  0 0  4 4 4
+*/'EtSSSS,,,ASStSS,,,ASS3SS,,,');
+    B(2, h, 0, 2.2, 0, .02, 4, .02, c, 19, 3);
+  } else if (y == 'cell') q(h, /*@cell
+2 3 0  0 0 0  0 0  12 26 12
+2 1 0  0 15 0  0 0  18 4 18
+2 1 0  0 -15 0  0 0  18 4 18
+0 9 1  7 0 7  0 0  2 26 2
+0 9 1  7 0 -7  0 0  2 26 2
+*/'BSSSSS4B42ScSSS:,:2SDSSS:,:uZSZSS*B*uZSLSS*B*');
+  else if (y == 'gr') gren(h, t, 2);
+  else if (y == 'up') {
+    // magenta core turning in a frame
+    q(J(h, 0, 0, 0, t * 2, t * 3), /*@core
+0 3 0  0 0 0  0 0  20 20 20
+0 3 0  0 0 0  8 8  20 20 20
+*/'@SSSSS<<<@SSS[[<<<');
+    q(J(h, 0, 0, 0, 0, -t * 1.5), /*@upf
+0 9 1  16 0 16  0 0  3 40 3
+0 9 1  16 0 -16  0 0  3 40 3
+0 1 0  0 21 0  0 0  36 3 36
+0 1 0  0 -21 0  0 0  36 3 36
+*/'udSdSS+P+udSCSS+P+0SiSSSL+L0S>SSSL+L');
+  } else q(h, /*@crate
+0 3 0  0 0 0  0 0  30 20 20
+0 2 0  0 10 0  0 0  32 2 22
+*/'@SSSSSF<<8S^SSSH*>');
+}
+
+// grenade (pickup, in flight): olive body, hazard band, fuse with a blinking light. Frame at its centre.
+function gren(h, t, z = 1) {
+  setup(0, [.3, .34, .16], z);
+  V(R, (sin(t * 14) > 0) * 6);
+  q(h, /*@gren
+1 0 0  0 0 0  0 0  14 17 14
+2 4 0  0 0 0  0 0  15 4 15
+2 2 0  0 9 0  0 0  5 4 5
+0 9 0  3 7 0  4 16  3 9 2
+1 3 0  0 12 0  0 0  2 2 2
+*/')SSSSS696JSSSSS7,7:S]SSS-,-qVZSWd+1*AS`SSS***');
+}
+
+const AC = [R, C, O, G], PCOL = { hp: G, ar: U, key: Y, cell: Y, gr: [.6, .8, .2], up: MG };
+
+// Pickup. type: 'hp' (n 1 = small shard),'ar','a' (n 1..4 ammo type),'w' (n 1..5 weapon),'key','cell','gr','up','sc' (scrap).
+// M: frame at the floor. t: time. The item hovers over a projector base and turns.
 export function pickup(type, M, t, n) {
   setup();
-  if (type == 'a' || type == 'w') type += Math.min(n, 3);   // placeholder: ammo 4 and weapons 4, 5 look like 3
-  if (!PC[type]) type = 'key';
-  const c = PC[type], h = J(M, 0, .5 + sin(t * 2) * .06, 0, 0, t * 1.5);
-  B(2, M, 0, .01, 0, .6, .01, .6, c, 19, .45);
-  if (type == 'hp') B(0, h, 0, 0, 0, .4, .13, .13, c, 19, 1.6), B(0, h, 0, 0, 0, .13, .4, .13, c, 19, 1.6);
-  else if (type == 'ar') {
-    B(0, h, 0, .06, 0, .36, .24, .08, c, 13, .5);
-    P(3, h, 0, -.12, 0, PI, 0, 0, .36, .2, .08, c, 13, .5);
-    B(0, h, 0, .02, -.04, .05, .26, .02, c, 19, 4);
-    B(0, h, 0, .08, -.04, .2, .05, .02, c, 19, 4);
-  } else if (type == 'a1') for (let i = -1; i < 2; i++) B(2, h, i * .1, .03, 0, .07, .2, .07, c, 19, 1), B(2, h, i * .1, -.1, 0, .075, .06, .075, Y, 13);
-  else if (type == 'a2') for (const s of [-1, 1]) B(2, h, s * .09, 0, 0, .12, .3, .12, c, 19, 2), B(2, h, s * .09, .17, 0, .15, .05, .15, D, 13), B(2, h, s * .09, -.17, 0, .15, .05, .15, D, 13);
-  else if (type == 'a3') for (const s of [-1, 1]) B(2, h, s * .08, 0, 0, .1, .3, .1, D, 6), B(3, h, s * .08, .2, 0, .1, .1, .1, c, 19, 3), B(0, h, s * .08, -.13, 0, .17, .07, .02, K, 13);
-  else if (type == 'key') {
-    B(0, h, 0, 0, 0, .4, .26, .02, c, 12, .5);
-    B(0, h, 0, .07, 0, .4, .05, .03, c, 19, 4);
-    B(0, h, -.1, -.04, 0, .09, .07, .03, K, 13);
-  } else { setup(0, W, 1.6, 9); gun(type[1] * 1, J(h, 0, 0, .1, .2), 0, t); setup(); }
+  if (type == 'sc') return P(0, M, 0, .2 + sin(t * 3) * .03, 0, .5, t * 4, .6, .03, .13, .02, O, 19, 4);
+  const c = type == 'a' ? AC[n - 1] : type == 'w' ? AC[[0, 0, 1, 2, 3, 1][n]] : PCOL[type] || Y, sm = type == 'hp' && n == 1;
+  if (!sm) {
+    // shared projector base: dark disc, glowing ring, four emitter prongs
+    V(c, 4 + sin(t * 4));
+    q(M, /*@base
+2 2 0  0 3 0  0 0  56 6 56
+2 1 0  0 6 0  0 0  40 2 40
+2 3 0  0 6 0  0 0  46 1 46
+0 1 1  20 9 0  -4 16  4 8 3
+0 1 0  0 9 20  -4 0  4 8 3
+0 1 0  0 9 -20  4 0  4 8 3
+*/':SVSSSa.a2SYSSSP*PBSYSSSV)V4h]SOd,0+0S]hOS,0+0S]?WS,0+');
+  }
+  setup(0, c, 1.35);
+  item(type, J(M, 0, (sm ? .25 : .45) + sin(t * 2) * .04, 0, 0, t * 1.5), t, n, c);
+  setup();
 }
 
-// Other props. kind: 'bar' barrel, 'exit' exit pad (o.on: 1 = active), 'door' door slab (2 m wide, 2.4 m high)
-export function prop(kind, M, t, o) {
+// Other props, frame at the floor. kind and o:
+// 'bar' barrel, 'exit' pad (o.on), 'door' slab 2 x 2.4 x .22 centred on x (o.lk 0 normal, 1 locked, 2 secret wall),
+// 'chest' (o.o open 0..1), 'shop' pedestal (o.n item, o.o 1 = used), 'pad' jump pad (launch direction +z),
+// 'las' laser emitter post (lens at y .5, o.on), 'vent' flame vent (o.on), 'gren' grenade (frame at its centre),
+// 'mine' (o.on blink), 'bud' buddy drone (frame at its centre, looks along -z)
+export function prop(kind, M, t, o = {}) {
   setup();
+  const on = o.on || 0, u = o.o || 0;
   if (kind == 'bar') {
-    B(2, M, 0, .55, 0, .68, 1.06, .68, [.75, .2, .08], 17);
-    for (const y of [.25, .85]) B(2, M, 0, y, 0, .71, .04, .71, D, 13);
-    B(2, M, 0, .55, 0, .69, .16, .69, W, 7);
-    B(2, M, 0, 1.08, 0, .6, .04, .6, D, 13);
-    B(2, M, .15, 1.12, 0, .06, .06, .06, K, 13);
+    V([.75, .2, .08], 0, 17);
+    q(M, /*@bar
+2 3 0  0 18 0  0 0  23 35 23
+2 1 0  0 8 0  0 0  25 1 25
+2 1 0  0 28 0  0 0  25 1 25
+2 4 0  0 19 0  0 0  24 5 24
+2 1 0  0 36 0  0 0  20 1 20
+2 2 0  5 37 0  0 0  2 2 2
+0 7 1  12 19 0  0 0  1 13 4
+*/'BSfSSS?K?2S[SSSA)A2SpSSSA)AJSgSSS@-@2SxSSS<)<:XySSS***e`gSSS)5,', .03);
     B(1, M, -.12, 1.12, .05, .08, .08, .08, O, 19, 2 + sin(t * 6) * 1.5);
   } else if (kind == 'door') {
-    B(0, M, 0, 1.2, 0, 2, 2.4, .22, W, 10, 0, 1);
-    B(0, M, 0, .1, 0, 2, .2, .24, W, 7);
-  } else {
-    const on = o && o.on, c = on ? G : R;
-    B(2, M, 0, .06, 0, 1.8, .12, 1.8, D, 6);
-    B(2, M, 0, .125, 0, 1.5, .02, 1.5, c, 19, on ? 1.5 + sin(t * 4) * .5 : .3);
-    B(2, M, 0, .14, 0, 1.1, .02, 1.1, D, 6);
-    for (let i = 0; i < 3; i++) {
-      const u = i * 2.09 + (on ? t : 0);
-      P(0, M, cos(u) * .8, .3, sin(u) * .8, 0, -u, 0, .1, .5, .16, D, 13);
-      B(1, M, cos(u) * .8, .6, sin(u) * .8, .1, .1, .1, c, 19, on ? 4 : .5);
+    const k = o.lk || 0;
+    V(W, 0, k > 1 ? 20 : 10);
+    q(M, /*@slab
+0 3 0  0 40 0  0 0  67 80 7
+*/'@S|SSSly/', .03);
+    V(k ? R : O, 3);
+    if (k == 1) q(M, /*@lock
+0 4 0  0 3 0  0 0  67 7 8
+0 3 1  0 40 0  -8 16  8 3 70
+*/'HSVSSSl/0DS|SKd0+o', .03);
+    else if (!k) q(M, /*@strip
+0 4 0  0 3 0  0 0  67 7 8
+0 3 0  0 40 0  0 0  50 1 8
+*/'HSVSSSl/0@S|SSSZ)0', .03);
+  } else if (kind == 'exit') {
+    // landmark: pad with four pylons, a light column and rising rings (red, dim and still when closed)
+    const c = on ? G : R, g = on ? 1 : .25;
+    V(c, g * (2 + sin(t * 4)));
+    q(M, /*@exit
+2 1 0  0 2 0  0 0  73 4 73
+2 3 0  0 4 0  0 0  63 1 63
+2 2 0  0 5 0  0 0  50 1 50
+2 9 0  0 6 0  0 0  17 2 17
+*/'2SUSSSr,rBSWSSSh)h:SXSSSZ)ZsSYSSS9*9', .03);
+    V(c, g * 4);
+    q(J(M, 0, 1.3, 0), /*@pylon
+0 1 1  -22 0 -22  0 8  5 85 7
+0 1 1  -22 0 22  0 -8  5 85 7
+0 2 1  -22 42 -22  0 8  7 3 9
+0 2 1  -22 42 22  0 -8  7 3 9
+0 3 1  -20 0 -20  0 8  1 80 1
+0 3 1  -20 0 20  0 -8  1 80 1
+*/'4=S=S[-~/4=SjSK-~/<=~=S[/+1<=~jSK/+1D?S?S[)y)D?ShSK)y)', .03);
+    B(2, M, 0, 2.3, 0, .1, on ? 4.4 : .4, .1, c, 19, g * 6);
+    for (let i = 0; i < 4; i++) {
+      const h = (on ? t * .4 + i / 4 : i / 4) % 1;
+      V(c, g * 4 * (1 - h));
+      q(J(M, 0, .3 + h * 2.6, 0, 0, t * on), /*@ring
+0 3 1  24 0 0  0 0  2 1 27
+0 3 1  12 0 21  0 -11  2 1 27
+0 3 1  12 0 -21  0 11  2 1 27
+*/'DlSSSS*)CD`SiSH*)CD`S>S_*)C', .02);
     }
-    P(1, M, 0, on ? .9 + sin(t * 2) * .1 : .25, 0, 0, t, 0, .2, on ? .5 : .2, .2, c, 19, on ? 5 : .4);
+  } else if (kind == 'chest') {
+    // olive loot crate; glowing loot shows when the lid opens
+    V([.25, .28, .18], 0, 12);
+    q(M, /*@chest
+0 3 0  0 21 0  0 0  80 42 50
+0 9 1  38 21 23  0 0  8 44 8
+0 9 1  38 21 -23  0 0  8 44 8
+0 2 0  0 2 0  0 0  84 4 54
+0 4 0  0 30 -25  0 0  60 5 2
+0 7 0  0 34 -26  0 0  4 3 1
+0 7 0  -15 39 0  0 4  14 8 14
+1 7 0  4 40 -10  0 0  10 10 10
+*/'@SiSSSyRZuzikSS0T0uzi<SS0T08SUSSS},_HSr:SSe-*aSv9SS,+)aD{SSW606bW|ISS222');
+    q(J(M, 0, .42, .25, u * 1.9), /*@lid
+0 3 0  0 4 -25  0 0  82 8 52
+0 9 1  38 5 -25  0 0  8 10 54
+0 4 0  0 9 -25  0 0  40 1 30
+*/'@SW:SS{0]uzX:SS02_HS]:SSP)F');
+  } else if (kind == 'shop') {
+    const c = [G, O, MG][o.n || 0];
+    V(u ? K : c, !u * 3);
+    q(M, /*@shop
+0 6 0  0 18 0  0 0  16 36 16
+0 9 1  8 18 8  0 0  2 36 2
+0 9 1  8 18 -8  0 0  2 36 2
+0 9 0  0 37 0  0 0  20 2 20
+0 2 0  0 2 0  0 0  22 4 22
+2 3 0  0 39 0  0 0  12 1 12
+*/'XSfSSS8L8u[f[SS*L*u[fKSS*L*qSySSS<*<8SUSSS>,>BS{SSS4)4', .025);
+    B(0, M, 0, .7, -.205, .26, .16, .01, u ? K : c, 18, 0, !u * 2);
+    if (!u) { setup(0, c); item(['hp', 'box', 'up'][o.n || 0], J(M, 0, 1.35 + sin(t * 2) * .04, 0, 0, t), t, 0, c); }
+  } else if (kind == 'pad') {
+    q(M, /*@pad
+0 2 0  0 2 0  0 0  75 3 75
+0 1 0  0 5 0  -1 0  70 3 70
+2 9 1  32 6 32  0 0  6 6 6
+2 9 1  32 6 -32  0 0  6 6 6
+*/'8SUSSSt+t0SXSRSo+owtYtSS...wtY3SS...', .02);
+    // chevrons light up one after the other towards +z
+    for (let i = 0; i < 6; i++) {
+      const z = (i >> 1) * .45 - .45, s = i & 1 ? 1 : -1;
+      P(0, M, s * .15, .15 + z * .035, z, -.05, s * .69, 0, .42, .02, .06, C, 19, .6 + 8 * max(0, sin(t * 6 - (i >> 1) * 1.5)) ** 4);
+    }
+  } else if (kind == 'las') {
+    V(R, .3 + on * 6);
+    q(M, /*@las
+0 2 0  0 0 0  0 0  11 1 11
+2 1 0  0 11 0  0 0  4 22 4
+2 4 0  0 8 0  0 0  5 3 5
+2 2 0  0 22 0  0 0  7 2 7
+1 3 0  0 25 0  0 0  5 5 5
+*/'8SSSSS3)32S_SSS,>,JS[SSS-+-:SjSSS/*/ASmSSS---', .02);
+  } else if (kind == 'vent') {
+    V(O, .3 + on * 6);
+    q(M, /*@vent
+0 1 0  0 1 0  0 0  80 3 80
+2 1 0  0 6 0  0 0  18 10 18
+0 4 1  37 2 0  0 0  4 4 70
+2 3 0  0 11 0  0 0  12 1 12
+*/'0STSSSy+y2SYSSS:2:LyUSSS,,oBS_SSS4)4');
+    B(0, M, 0, .025, 0, .66, .02, .66, W, 15);
+  } else if (kind == 'gren') gren(M, t);
+  else if (kind == 'mine') {
+    V(R, on ? (sin(t * 14) > 0) * 7 : .3);
+    q(M, /*@mine
+2 1 0  0 2 0  0 0  26 4 26
+2 2 0  0 4 0  0 0  16 2 16
+0 4 1  12 2 0  0 0  6 3 4
+1 3 0  0 6 0  0 0  3 3 3
+*/'2SUSSSB,B:SWSSS8*8L`USSS.+,ASYSSS+++');
+  } else if (kind == 'bud') {
+    // buddy drone: white shell, blue eye, rotor
+    setup(0, [.62, .64, .68]);
+    V(U, 5);
+    q(M, /*@bud
+1 0 0  0 0 0  0 0  24 20 26
+0 2 0  0 1 -9  0 0  18 7 10
+0 1 1  13 -2 0  0 0  6 8 12
+2 2 0  0 12 0  0 0  3 6 3
+1 3 0  0 1 -13  0 0  7 6 3
+*/')SSSSS@<B8STJSS:/24aQSSS.04:S`SSS+.+ASTFSS/.+');
+    q(J(M, 0, .155, 0, 0, t * 40), /*@rotor
+0 2 0  0 0 0  0 0  38 1 4
+0 2 0  0 0 0  0 16  38 1 4
+*/'8SSSSSN),8SSSSdN),');
   }
+  setup();
 }
