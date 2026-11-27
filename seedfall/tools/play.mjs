@@ -1,6 +1,6 @@
 // Integration test: a bot plays the dev build (god mode) through the floors, for several seeds.
 // It proves the full loop: movement, doors, key, exit, upgrade screen, next floor, boss floor.
-//   node tools/play.mjs [--seeds a,b,c] [--to 7]
+//   node tools/play.mjs [--seeds a,b,c] [--to 7]     (--to 13 = the full run to the victory state)
 // Exit code 1 if a run does not reach the target floor or the page logs an error.
 import { chromium } from 'playwright-core';
 import path from 'node:path';
@@ -20,7 +20,7 @@ for (const seed of seeds) {
   await p.goto('file://' + path.resolve('dev.html') + '#' + seed);
   await p.waitForFunction(() => window.D && window.D.ready, null, { timeout: 60000 });
   const r = await p.evaluate((to) => { D.start(); D.bot(2); return D.run(to, 150000); }, to);
-  const ok = r.floor >= to;
+  const ok = r.floor >= to || r.st == 5;   // st 5 = victory after floor 12
   if (!ok) {
     bad++;
     // state for the diagnosis of a stuck bot
