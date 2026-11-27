@@ -152,7 +152,7 @@ function loop(now) {
   input(dt);
   if (DEBUG) D.pre(dt);
   if (G.st == 1) { update(dt); if (G.st != 1) screens(); }
-  else if (G.st == 0 && !(DEBUG && D.hold)) { c.x = L.sx; c.y = L.sy + 1.6; c.z = L.sz; c.yaw = L.syaw + t * .1; c.pitch = Math.sin(t * .3) * .05; }
+  else if (G.st == 0 && !(DEBUG && D.hold)) { c.x = L.sx; c.y = L.sy + 1.6; c.z = L.sz; c.yaw = L.syaw + t * .07; c.pitch = .42 + Math.sin(t * .3) * .08; }
   draw(t, G.st == 1 ? dt : 0);
   if (DEBUG) D.draw(t);
   R.render(t);

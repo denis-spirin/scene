@@ -5,9 +5,9 @@ import { m4, trs, scl, mul } from './math.js';
 import { ID } from './models.js';
 
 const MP = 1500, ST = 15, pd = new Float32Array(MP * ST), rnd = Math.random, M = m4();
-let pc = 0, beams = [], decs = [], fls = [], gibs = [], rings = [], wrecks = [];
+let pc = 0, beams = [], decs = [], fls = [], gibs = [], rings = [], wrecks = [], shells = [];
 
-export function clear() { pd.fill(0); beams = []; decs = []; fls = []; gibs = []; rings = []; wrecks = []; }
+export function clear() { pd.fill(0); beams = []; decs = []; fls = []; gibs = []; rings = []; wrecks = []; shells = []; }
 
 // a: 0 = additive, else alpha. grav > 0: falls and bounces. grav <= 0: floats with drag. puff: 1 = noise puff (fire, smoke).
 export function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a = 0, grav = 0, puff = 0) {
@@ -28,13 +28,15 @@ export function gib(n, x, y, z, c) {
 export function boom(x, y, z, r) {
   // white core, fire balls, smoke that stays, sparks, a ring on the floor
   spawn(x, y, z, 0, 0, 0, .12, r * .7, 6, 4, 2, 0, -.01);
-  burst(9, x, y, z, r * 2, .5, r * .42, 6, 3, 1, 0, -2, 0, 1);
-  burst(7, x, y, z, r * 1.3, .8, r * .5, 1.2, .3, .05, 0, -3, 0, 1);
+  burst(14, x, y, z, r * 2.2, .5, r * .6, 6, 3, 1, 0, -2, 0, 1);
+  burst(8, x, y, z, r * 1.4, .8, r * .65, 1.2, .3, .05, 0, -3, 0, 1);
+  burst(3, x, y + r * .3, z, r * .5, 2.6, r * 1.1, .014, .013, .012, .6, -1.5, 0, 1);
   // spark streaks
   for (let i = 0; i < 7; i++) { const u = rnd() * 6.283, v = rnd() * 1.2 - .2, l = r * (.8 + rnd() * .9); beam(x, y, z, x + Math.cos(u) * l, y + v * l, z + Math.sin(u) * l, .03, 5, 2.6, .8, .18); }
   burst(7, x, y, z, r * .8, 2.2, r * .55, .012, .011, .01, .7, -1.2, 0, 1);
   burst(26, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
   flash(x, y, z, r * 1.6, 2, .85, .25, .25);
+  shells.push([x, y, z, r * 2, .15]);
   const f = fh(x, z);
   if (y - f < 1.5 && f < 90) { decal(x, f, z, 0, 1, 0, r * .6); ring(x, f + .05, z, r * 1.6, 1.5, .8, .3); }
 }
@@ -89,6 +91,11 @@ export function step(dt) {
   fls = fls.filter((l) => {
     const f = l[7] / l[8]; R.light(l[0], l[1], l[2], l[3], l[4] * f, l[5] * f, l[6] * f, 1);
     return (l[7] -= dt) > 0;
+  });
+  // shock shell of an explosion (grows for 0.15 s)
+  shells = shells.filter((g) => {
+    const f = g[4] / .15; R.part(g[0], g[1], g[2], g[3] * (1.1 - f), 1.5 * f, .9 * f, .5 * f, 0, 0, 0, 0, 3);
+    return (g[4] -= dt) > 0;
   });
   rings = rings.filter((g) => {
     const f = g[7] / .3; R.part(g[0], g[1], g[2], g[3] * (1 - f) + .1, g[4] * f, g[5] * f, g[6] * f, 0, 0, 1, 0, 4);

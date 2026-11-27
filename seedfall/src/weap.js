@@ -282,13 +282,15 @@ export function drawWeapons(t, dt) {
     trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);
     trs(M, M, 0, -pl.sw * .3, 0, -pl.sw * .5);
     PR.weapon(pl.w, M, pl.k, pl.bob, t, { c: pl.ch, sx: pl.sx, sy: pl.sy, m: pl.ms, z: pl.zm });
-    // muzzle flash: a core and a star of two bars
-    if (pl.k > .65 && pl.w != 5) {
-      const q = PR.WMUZ[pl.w], g = SC[pl.w == 2 ? 0 : pl.w == 4 ? 4 : 1], s = .06 + rnd() * .04;
-      trs(M, M, q[0], q[1], q[2], 0, 0, rnd() * 3);
-      scl(M2, M, s, s, s * 2); R.inst(1, M2, g[0], g[1], g[2], 19, 0, .5, 1, 4, 1);
-      for (let i = 0; i < 2; i++) { trs(M2, M, 0, 0, 0, 0, 0, i * 1.57); scl(M2, M2, s * 4, s * .25, s * .25); R.inst(0, M2, g[0], g[1], g[2], 19, 0, .5, 1, 2, 1); }
-      R.part(mx, my, mz, .22, g[0] * 2, g[1] * 1.2, g[2] * .7, 0);
+    // muzzle flash: additive spikes from the muzzle (one forward, three to the sides) and a soft glow
+    if (pl.k > .8 && pl.w != 5) {
+      const g = SC[pl.w == 2 ? 0 : pl.w == 4 ? 4 : 1], sp = (l, a, w) => {
+        const ca = cos(a) * l, sa = sin(a) * l, f = a < 0 ? l : l * .25;
+        R.part(mx, my, mz, w, g[0] * 3, g[1] * 2, g[2] * 1.2, 0, mx + fx * f + rx * ca + ux * sa, my + fy * f + uy * sa, mz + fz * f + rz * ca + uz * sa, 2);
+      };
+      sp(.3 + rnd() * .15, -1, .035);
+      for (let i = 0; i < 3; i++) sp(.1 + rnd() * .1, rnd() * 6.283, .02);
+      R.part(mx, my, mz, .16, g[0] * 1.5, g[1], g[2] * .6, 0);
     }
   }
 }

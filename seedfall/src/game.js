@@ -47,6 +47,7 @@ export function loadFloor() {
     x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, bob: 0, gnd: 1, keys: 0, cells: 0, ey: L.sy, hz: 0, hurt: 0, dc: 0, dt: 0,
     rk: 0, roll: 0, dip: 0, cj: 0, jb: 0, aj: 0, slt: 0, slc: 0, inv: 0, adt: 0, pt: 0, lo: 0, hb: 0, ls: [L.sx, L.sy, L.sz], bx: L.sx, by: L.sy + 2, bz: L.sz,
   });
+  { const h = min(22, ch(L.sx, L.sz) - L.sy - 2.5); if (h > 5) Object.assign(pl, { y: L.sy + h, ey: L.sy + h, gnd: 0, vy: -4, fall: 1 }); }
   ents = []; picks = []; bars = []; objs = []; pools = []; tele = []; exitP = 0; seen.fill(0); FX.clear(); resetW();
   Object.assign(G, { boss: 0, bossName: '', ar: 0, alarm: 0, ft: 0, shake: 0, nums: [], prompt: '', dead: [] });
   amb = []; fired = {};
@@ -319,6 +320,7 @@ export function update(dt) {
   move(pl, pl.vx * dt, pl.vz * dt, .3, 1.75);
   const land = vert(pl, dt, .3, 1.75);
   if (land > 6) { sfx(15, undefined, 0, 0, min(1, land / 12)); G.shake = max(G.shake, land / 25); pl.dip = min(.25, land / 50); }
+  if (land && pl.fall) { pl.fall = 0; G.shake = .9; sfx(4, undefined, 0, 0, .35, .6); FX.ring(pl.x, pl.y + .05, pl.z, 5, 1, .8, .5); FX.burst(14, pl.x, pl.y + .2, pl.z, 4, 1.2, .5, .02, .018, .016, .5, -1, 0, 1); }
   pl.ey = abs(pl.y - pl.ey) > 1.2 || !pl.gnd ? pl.y : pl.ey + (pl.y - pl.ey) * min(1, dt * 16);
   const sp2 = hypot(pl.vx, pl.vz);
   if (pl.gnd && sp2 > 1 && pl.slt < 0) { const b = pl.bob; pl.bob += sp2 * dt * 1.75; if ((b / PI | 0) != (pl.bob / PI | 0)) sfx(14, undefined, 0, 0, .35, (pl.ft ^= 1) ? .9 : 1.1); }
@@ -449,7 +451,7 @@ export function update(dt) {
       if (g > p.y + .5) { p.x -= p.vx * dt; p.z -= p.vz * dt; p.vx *= -.5; p.vz *= -.5; }
       else if (p.y < g + .15) { p.y = g + .15; p.vy = abs(p.vy) * .4; p.vx *= .8; p.vz *= .8; }
       if (d > .8 || abs(p.y - pl.y - .8) > 1.4) return 1;
-      pl.sc += p.v; G.pf = max(G.pf, .25); sfx(29, undefined, 0, 0, .5, 2 ** (min(G.sn++, 14) / 12)); G.snt = .6;
+      pl.sc += p.v; sfx(29, undefined, 0, 0, .5, 2 ** (min(G.sn++, 14) / 12)); G.snt = .6;
       return 0;
     }
     if (d > .9 * pl.mag || abs(p.y - pl.y) > 1.6) return 1;
@@ -512,7 +514,7 @@ const PCOL = { hp: [.1, .8, .2], ar: [.2, .4, 1], key: [1, .7, .1], cell: [1, .7
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
   R.light(c.x - fx * .4, c.y + .5, c.z - fz * .4, 6.5, .28, .25, .22, 2);
-  c.flash = [.55, 1, .7, G.pf * .25]; c.gt = G.st ? G.ft : 99;
+  c.flash = [.55, 1, .7, G.pf * .1]; c.gt = G.st ? G.ft : 99;
   // dust in the air near the camera, sparks from broken lights
   if (dt) {
     const k = L.th.l;

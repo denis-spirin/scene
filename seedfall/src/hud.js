@@ -104,7 +104,7 @@ export function hud(dt) {
   // damage numbers at world positions
   [...$('nm').children].map((e, j) => {
     const n = G.nums[G.nums.length - 1 - j], p = n && G.cfg.dn && R.project && R.project(n.x, n.y, n.z);
-    if (p && p[2] > 0) {
+    if (p && p[2] > 0 && p[1] < innerHeight * .8) {
       e.style.cssText = `transform:translate(${p[0]}px,${p[1] - n.t * 60}px) translate(-50%,-50%) scale(${n.c ? 1.6 : 1});opacity:${1 - n.t * n.t}`;
       e.className = n.c ? 'c' : ''; e.textContent = n.v | 0;
     } else e.style.opacity = 0;
