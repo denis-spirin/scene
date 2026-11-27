@@ -275,6 +275,7 @@ function build(R, floor) {
   }
   for (const l of lights) l.col = l.col || th.l.map((c) => c * l.k * (.9 + R() * .2));
 
+  L.sy = F[(L.sz | 0) * W + (L.sx | 0)];
   // --- validate: every room and door must be reachable on foot
   flood((L.sz | 0) * W + (L.sx | 0));
   const spot = (r, far) => {      // random free reachable flat cell in room r

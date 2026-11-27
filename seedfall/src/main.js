@@ -52,6 +52,7 @@ onkeydown = (e) => {
   if (e.target.tagName == 'INPUT') return;
   const c = e.code, n = +c.slice(5);
   K[c] = 1;
+  if (e.repeat) return;
   if (c.startsWith('Digit') && n > 0 && n < 5) { if (G.st == 1) setW(n - 1); else if (G.st == 2 && n < 4) choose(choices[n - 1]); }
   if (c == 'KeyM') mute();
   if (c == 'BracketLeft' || c == 'BracketRight') { sens *= c == 'BracketLeft' ? .87 : 1.15; try { localStorage.sfs = sens; } catch (e) { } }
@@ -70,6 +71,8 @@ onwheel = (e) => {
 };
 oncontextmenu = (e) => e.preventDefault();
 document.onpointerlockchange = () => { if (!document.pointerLockElement && G.st == 1 && !(DEBUG && D.auto)) { G.st = 4; IN.fire = 0; show(pauseHTML); } };
+// the browser can refuse the lock (for example just after Esc): go back to the pause screen
+document.onpointerlockerror = () => { if (G.st == 1 && !(DEBUG && D.auto)) { G.st = 4; IN.fire = 0; show(pauseHTML); } };
 cv.onclick = () => { if (G.st == 1) lock(); };
 
 // ---------- loop with dynamic resolution
@@ -95,8 +98,8 @@ function loop(now) {
   acc += dt;
   if (++fr % 40 == 0 && !DEBUG) {
     const a = acc / 40; acc = 0;
-    if (a > .023 && scale > .5) { scale -= .1; good = 0; size(); }
-    else if (a < .0175 && scale < 1 && ++good > 6) { scale += .1; good = 0; size(); }
+    if (a > .023 && scale > .55) { scale = Math.round(scale * 10 - 1) / 10; good = 0; size(); }
+    else if (a < .0175 && scale < .95 && ++good > 6) { scale = Math.round(scale * 10 + 1) / 10; good = 0; size(); }
   } else if (fr % 40 == 0) acc = 0;
 }
 requestAnimationFrame(loop);

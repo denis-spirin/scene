@@ -16,14 +16,14 @@ export const pl = {};
 export let ents = [], shots = [], picks = [], bars = [], exitP = 0;
 export const PD = new Int16Array(N), seen = new Uint8Array(N);
 const M = m4(), M2 = m4(), H = {};
-let pdT = 0;
+let pdT = 0, lastPc = 0;
 
 export const WN = ['PISTOL', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER'];
 // cooldown, damage, pellets, spread, kind (0 hitscan, 1 pulse, 2 rocket), camera kick
 const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 1, .018, 1, .006], [.9, 110, 1, 0, 2, .035]];
 export const AMAX = [0, 40, 240, 24];
 // hp, speed, radius, height, damage, attack range, cooldown
-const ET = [[26, 5, .4, .7, 7, 1.3, .8], [60, 2.6, .4, 1.8, 8, 16, 1.6], [26, 4, .35, .7, 4, 13, 2.3], [220, 2.3, .6, 2.2, 22, 1.9, 1.3], [1500, 2, 1.3, 3.5, 12, 60, 2.4]];
+const ET = [[26, 5, .4, .7, 7, 1.3, .8], [60, 2.6, .4, 1.8, 8, 16, 1.6], [26, 4, .35, .7, 4, 13, 2.3], [220, 2.3, .45, 2.2, 22, 1.9, 1.3], [1500, 2, 1.3, 3.5, 12, 60, 2.4]];
 const ECOL = [[1, .5, .14], [.25, .5, 1], [1, .82, .15], [.9, .14, .1], [.5, .5, .6]];
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
@@ -62,14 +62,14 @@ export function loadFloor() {
     else if (s.t == 'exit') exitP = s;
     else picks.push({ t: s.t, x: s.x, y: s.y, z: s.z });
   }
-  pdT = 0; G.shake = 0;
+  pdT = 0; G.shake = 0; lastPc = (L.sz | 0) * W + (L.sx | 0);
   music(G.seed, G.floor);
   say(L.boss ? 'FLOOR ' + G.floor + ' // DESTROY THE OVERSEER' : 'FLOOR ' + G.floor + ' // FIND THE KEY');
 }
 
 function spawnEnemy(tp, x, y, z, st = 0) {
   const c = ECOL[tp].map((v) => v * (.8 + rnd() * .3));
-  const e = { tp, x, y: y + (tp == 2 ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: ET[tp][0] * (1 + (G.floor - 1) * .12), st, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c, vy: 0, gnd: 1, los: 0, bc: 0, cht: 0, cx: 0, cz: 0, ph: 0, sp: .75, t: 0 };
+  const e = { tp, x, y: y + (tp == 2 ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: ET[tp][0] * (1 + (G.floor - 1) * .12), st, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c, vy: 0, gnd: 1, los: 0, lt: rnd() * .2, bc: 0, cht: 0, cx: 0, cz: 0, ph: 0, sp: .75, t: 0 };
   e.mh = e.hp;
   if (tp == 4) G.boss = e;
   ents.push(e);
@@ -175,8 +175,9 @@ function explode(x, y, z, r, d, who) {
   sfx(4, x, y, z);
   const pd = hypot(pl.x - x, pl.y + .9 - y, pl.z - z);
   G.shake = max(G.shake, clamp(1.6 - pd / 9, 0, 1.2));
-  if (pd < r) { damage(d * (1 - pd / r) * (who == 1 ? .4 : who ? .7 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
-  if (who) for (const e of ents) { const T = ET[e.tp], q = max(0, hypot(e.x - x, e.y + T[3] / 2 - y, e.z - z) - T[2]); if (q < r) hurt(e, d * (1 - q / r), e.x, e.y + T[3] / 2, e.z); }
+  const vis = (tx, ty, tz) => { const l = hypot(tx - x, ty - y - .1, tz - z) || 1; return !ray(x, y + .1, z, (tx - x) / l, (ty - y - .1) / l, (tz - z) / l, l, 1).w; };
+  if (pd < r && vis(pl.x, pl.y + .9, pl.z)) { damage(d * (1 - pd / r) * (who == 1 ? .4 : who ? .7 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
+  if (who) for (const e of ents) { const T = ET[e.tp], q = max(0, hypot(e.x - x, e.y + T[3] / 2 - y, e.z - z) - T[2]); if (q < r && vis(e.x, e.y + T[3] / 2, e.z)) hurt(e, d * (1 - q / r), e.x, e.y + T[3] / 2, e.z); }
   for (const b of bars) if (b.hp > 0 && hypot(b.x - x, b.z - z) < r) { b.hp = 0; b.f = .1 + rnd() * .2; }
 }
 
@@ -186,7 +187,7 @@ function fire() {
   const w = pl.w, [cd, dmg, n, spr, kind, kick] = WP[w];
   if (w && pl.am[w] < 1) {
     sfx(19); pl.cd = .3;
-    for (let i = 3; i >= 0; i--) if (pl.own[i] && (!i || pl.am[i] > 0)) { setW(i); break; }
+    for (const i of [2, 1, 0]) if (pl.own[i] && (!i || pl.am[i] > 0)) { setW(i); break; }
     return;
   }
   if (w) pl.am[w]--;
@@ -217,11 +218,12 @@ function fire() {
 // enemy projectile from its muzzle towards the player (lead: part of the player velocity)
 function bolt(e, v, k, d, ang = 0, flat = 0) {
   const q = MD.MUZ[e.tp], cy = cos(e.yaw), sy = sin(e.yaw);
-  const x = e.x + cy * q[0] - sy * q[2], y = e.y + q[1] + (e.tp == 2 ? .35 : 0), z = e.z + sy * q[0] + cy * q[2];
+  const x = e.x + cy * q[0] - sy * q[2], z = e.z + sy * q[0] + cy * q[2];
+  let y = e.y + q[1] + (e.tp == 2 ? .35 : 0);
   let tx = pl.x - x, ty = pl.y + 1.1 - y, tz = pl.z - z;
   const tt = hypot(tx, ty, tz) / v * .7;
   tx += pl.vx * tt; tz += pl.vz * tt;
-  if (flat) { tx = sin(ang); tz = -cos(ang); ty = 0; }
+  if (flat) { tx = sin(ang); tz = -cos(ang); ty = 0; y = e.y + 1.1; }
   else if (ang) { const c = cos(ang), s = sin(ang), t = tx * c - tz * s; tz = tx * s + tz * c; tx = t; }
   const tl = hypot(tx, ty, tz) || 1;
   shots.push({ x, y, z, vx: tx / tl * v, vy: ty / tl * v, vz: tz / tl * v, k, o: 1, d, l: 5 });
@@ -269,7 +271,8 @@ export function update(dt) {
 
   // --- flow field towards the player, map exploration
   if ((pdT -= dt) < 0 && pl.gnd) {
-    pdT = .25; flood(pc, PD);
+    pdT = .25;
+    if (flood(pc, PD) < 30) flood(lastPc, PD); else lastPc = pc;
     for (let i = 0; i < N; i++) if (PD[i] >= 0 && PD[i] < 13) seen[i] = 1;
   }
 
@@ -290,7 +293,7 @@ export function update(dt) {
     if (e.hp <= 0) continue;
     e.t = G.t; e.h = max(0, e.h - dt * 5); e.a = max(0, e.a - dt * 2.5); e.cd -= dt;
     const dx = pl.x - e.x, dz = pl.z - e.z, d = hypot(dx, dz) || .01, ey = e.y + h * .8;
-    if ((G.fr + i) % 8 == 0) { const dd = hypot(dx, pcy - ey, dz); e.los = dd < 45 && !ray(e.x, ey, e.z, dx / dd, (pcy - ey) / dd, dz / dd, dd, 1).w; }
+    if ((e.lt -= dt) < 0) { e.lt = .12 + rnd() * .06; const dd = hypot(dx, pcy - ey, dz); e.los = dd < 45 && !ray(e.x, ey, e.z, dx / dd, (pcy - ey) / dd, dz / dd, dd, 1).w; }
     const ci = (e.z | 0) * W + (e.x | 0);
     if (!e.st) {
       if (e.los && d < 22 || G.noise && PD[ci] >= 0 && PD[ci] < 26) wake(e);
@@ -300,7 +303,7 @@ export function update(dt) {
     heat++;
     // desired direction
     let mx = dx / d, mz = dz / d, sp = T[1], face = 1;
-    if (!(e.los && d < 14 || e.tp == 2 || e.tp == 4 || PD[ci] < 0)) {
+    if (!(e.los && d < 14 || e.tp == 4 || PD[ci] < 0)) {
       let best = PD[ci], bj = -1;
       for (let q = 0; q < 4; q++) if (canStep(ci, q)) { const j = ci + DX[q] + DZ[q] * W; if (PD[j] >= 0 && PD[j] < best) { best = PD[j]; bj = j; } }
       if (bj >= 0) { const tx = bj % W + .5 - e.x, tz = (bj / W | 0) + .5 - e.z, tl = hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; face = 0; }
@@ -316,10 +319,9 @@ export function update(dt) {
         if (e.cd <= 0) { bolt(e, 14, 2, T[4]); e.cd = T[6] * (.8 + rnd() * .5); sfx(16, e.x, e.y, e.z, .7); }
       }
     } else if (e.tp == 2) {
-      const tg = d > 8 ? 1 : d < 5 ? -1 : 0, t = mx;
-      mx = mx * tg - mz * side * .7; mz = mz * tg + t * side * .7;
+      if (e.los) { const tg = d > 8 ? 1 : d < 5 ? -1 : 0, t = mx; mx = mx * tg - mz * side * .7; mz = mz * tg + t * side * .7; }
       const ty = min(ground(e.x, e.z, r) + 1.3 + sin(G.t * 2 + e.s * 9) * .3, ch(e.x, e.z) - 1);
-      e.y += (max(ty, pl.y + .8 - (d > 6 ? 0 : .5)) - e.y) * min(1, dt * 2.5);
+      e.y += ((e.los && d < 12 ? max(ty, pl.y + .8 - (d > 6 ? 0 : .5)) : ty) - e.y) * min(1, dt * 2.5);
       e.y = min(e.y, ch(e.x, e.z) - .9);
       if (e.los && d < T[5] && e.cd <= 0) { bolt(e, 17, 2, T[4]); e.cd = ++e.bc % 3 ? .15 : T[6]; sfx(16, e.x, e.y, e.z, .5, 1.5); }
     } else if (e.tp == 3) {
@@ -338,7 +340,7 @@ export function update(dt) {
       }
       if (e.hp < e.mh * e.sp) { e.sp -= .25; sfx(21, e.x, e.y, e.z); for (let q = 0; q < 6; q++) { const sx = e.x + cos(q * 1.05) * 2.6, sz = e.z + sin(q * 1.05) * 2.6; if (!blk(sx, e.y, sz, .4, .7)) spawnEnemy(G.floor > 5 ? 2 : 0, sx, e.y, sz, 1); } }
     }
-    const ml = hypot(mx, mz) || 1, bl = e.tp == 2 ? (blk(e.x + mx / ml * sp * dt, e.y, e.z + mz / ml * sp * dt, r, h) ? 3 : (e.x += mx / ml * sp * dt, e.z += mz / ml * sp * dt, 0)) : move(e, mx / ml * sp * dt, mz / ml * sp * dt, r, h);
+    const ml = hypot(mx, mz) || 1, bl = move(e, mx / ml * sp * dt, mz / ml * sp * dt, r, h);
     if (bl && e.cht > 0) { e.cht = 0; e.cd = 1; G.shake = max(G.shake, .3); FX.burst(8, e.x + e.cx * r, e.y + 1, e.z + e.cz * r, 4, .5, .05, 3, 2, 1, 0, 10); }
     if (sp) e.w += sp * dt * (e.tp ? 2.4 : 5);
     if (e.tp != 2) vert(e, dt, r, h);
@@ -399,6 +401,8 @@ export function update(dt) {
   }
   bars = bars.filter((b) => !b.x1);
   ents = ents.filter((e) => e.hp > 0);
+
+  if (G.st != 1) return;
 
   // --- pickups
   picks = picks.filter((p) => {
