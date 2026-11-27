@@ -55,7 +55,7 @@ onkeydown = (e) => {
   const c = e.code, n = +c.slice(5);
   K[c] = 1;
   if (e.repeat) return;
-  if (c.startsWith('Digit') && n > 0 && n < 5) { if (G.st == 1) setW(n - 1); else if (G.st == 2 && n < 4) choose(choices[n - 1]); }
+  if (c.startsWith('Digit') && n > 0 && n < 7) { if (G.st == 1) setW(n - 1); else if (G.st == 2 && n < 4) choose(choices[n - 1]); }
   if (c == 'KeyM') mute();
   if (c == 'BracketLeft' || c == 'BracketRight') { sens *= c == 'BracketLeft' ? .87 : 1.15; try { localStorage.sfs = sens; } catch (e) { } }
   if (c == 'Space' || c == 'Tab' || c.startsWith('Arrow')) e.preventDefault();
@@ -69,7 +69,7 @@ onmousedown = (e) => { if (!e.button && document.pointerLockElement) IN.fire = 1
 onmouseup = (e) => { if (!e.button) IN.fire = 0; };
 onwheel = (e) => {
   if (G.st != 1) return;
-  for (let i = 1; i < 4; i++) { const w = (pl.w + (e.deltaY > 0 ? i : 4 - i)) % 4; if (pl.own[w]) { setW(w); break; } }
+  for (let i = 1; i < 6; i++) { const w = (pl.w + (e.deltaY > 0 ? i : 6 - i)) % 6; if (pl.own[w]) { setW(w); break; } }
 };
 oncontextmenu = (e) => e.preventDefault();
 document.onpointerlockchange = () => { if (!document.pointerLockElement && G.st == 1 && !(DEBUG && D.auto)) { G.st = 4; IN.fire = 0; show(pauseHTML); } };

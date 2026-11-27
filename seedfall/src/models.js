@@ -62,13 +62,14 @@ function leg(p, x, y, z, fz, fy, a, b, k, r, q) {
 const eye = (p, x, y, z, r, g) => B(1, p, x, y, z, r, r, r, E, 19, g);
 
 // muzzle positions in the root frame (enemy) and in the camera frame (weapon)
-export const MUZ = [0, [.36, 1.29, -.56], [.1, -.18, -.27], 0, [0, 2.59, -.2]];
+export const MUZ = [0, [.36, 1.29, -.56], [.1, -.18, -.27], 0, [0, 2.59, -.2], 0, [.36, 1.29, -.56], [.36, 1.29, -.56], [.36, 1.29, -.56], 0, 0, [0, 2.59, -.2], [0, 2.59, -.2], [0, 2.59, -.2], 0];
 
 // Enemy. type: 0 crawler, 1 gunner, 2 drone, 3 brute, 4 boss.
 // M: root frame at the feet (drone: at the body centre). e: { t: time s, w: walk phase rad, a: attack 0..1 (1 = just fired),
 //   h: hurt flash 0..1, s: random 0..1 for each entity, c: [r,g,b] body tint }
 export function enemy(type, M, e) {
   PASS = 0; TINT = e.c; HURT = e.h;
+  type = [0, 1, 2, 3, 4, 0, 1, 1, 1, 0, 3, 4, 4, 4, 3][type];   // placeholder looks for types 5..14
   const w = e.w, a = e.a, T = e.t + e.s * 9;
   let b, j, y;
   if (type == 0) {

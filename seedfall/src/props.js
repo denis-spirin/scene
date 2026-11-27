@@ -3,7 +3,7 @@ import { P, J, B, Q, setup, E, O, D, K, W, L, C, R, G, Y, U } from './models.js'
 
 const { sin, cos, abs, PI } = Math, H = PI / 2;
 // muzzle position of each weapon in the camera frame
-export const WMUZ = [[.136, -.151, -.517], [.107, -.179, -.827], [.117, -.193, -.864], [.147, -.21, -.821]];
+export const WMUZ = [[.136, -.151, -.517], [.107, -.179, -.827], [.117, -.193, -.864], [.147, -.21, -.821], [.117, -.193, -.864], [.117, -.193, -.864]];
 
 // weapon parts (view model and world pickup). y: type, g: frame, k: recoil, t: time
 function gun(y, g, k, t) {
@@ -75,8 +75,9 @@ const WP = [[.15, -.18, -.36, .05, .25], [.15, -.2, -.42, .1, .35], [.16, -.2, -
 
 // View-model weapon. type: 0 pistol, 1 shotgun, 2 pulse rifle, 3 launcher.
 // M: camera frame (camera at the origin, looks along -z). k: recoil 0..1 (1 = just fired). b: walk bob phase. t: time.
-export function weapon(type, M, k, b, t) {
+export function weapon(type, M, k, b, t, o) {
   setup(1, WT);
+  if (type > 3) type = 2;   // placeholder for the lance and the arc caster
   const p = WP[type], g = J(M, p[0] + cos(b) * .008, p[1] + abs(sin(b)) * .012 + k * .02, p[2] + k * p[3], k * p[4], .1);
   gun(type, g, k, t);
   setup();
@@ -84,8 +85,10 @@ export function weapon(type, M, k, b, t) {
 
 const PC = { hp: G, ar: U, a1: R, a2: C, a3: O, w1: R, w2: C, w3: O, key: Y };
 // Pickup. type: 'hp','ar','a1','a2','a3','w1','w2','w3','key'. M: frame at the floor. t: time.
-export function pickup(type, M, t) {
+export function pickup(type, M, t, n) {
   setup();
+  if (type == 'a' || type == 'w') type += Math.min(n, 3);   // placeholder: ammo 4 and weapons 4, 5 look like 3
+  if (!PC[type]) type = 'key';
   const c = PC[type], h = J(M, 0, .5 + sin(t * 2) * .06, 0, 0, t * 1.5);
   B(2, M, 0, .01, 0, .6, .01, .6, c, 19, .45);
   if (type == 'hp') B(0, h, 0, 0, 0, .4, .13, .13, c, 19, 1.6), B(0, h, 0, 0, 0, .13, .4, .13, c, 19, 1.6);

@@ -7,12 +7,12 @@ import * as PR from './props.js';
 import * as FX from './fx.js';
 import { m4, trs, scl, rng, clamp } from './math.js';
 import { sfx, music, intensity, listener } from './audio.js';
-import { ET, spawnEnemy, wake, enemies, drawEnemies } from './ai.js';
+import { ET, spawnEnemy, wake, enemies, drawEnemies, hit, died } from './ai.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.random;
 
 // st: 0 title, 1 play, 2 upgrade, 3 dead, 4 pause
-export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0 };
+export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0, obj: '', prompt: '', crit: 0, combo: 1, ct: 0, score: 0, nums: [], cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 } };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, d: 0 };
 export const pl = {};
 export let ents = [], shots = [], picks = [], bars = [], exitP = 0;
@@ -20,10 +20,11 @@ export const PD = new Int16Array(N), seen = new Uint8Array(N);
 const M = m4(), M2 = m4(), H = {};
 let pdT = 0, lastPc = 0;
 
-export const WN = ['PISTOL', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER'];
+export const WN = ['SIDEARM', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER', 'LANCE', 'ARC CASTER'];
 // cooldown, damage, pellets, spread, kind (0 hitscan, 1 pulse, 2 rocket), camera kick
-const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 1, .018, 1, .006], [.9, 110, 1, 0, 2, .035]];
-export const AMAX = [0, 40, 240, 24];
+const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 1, .018, 1, .006], [.9, 110, 1, 0, 2, .035], [1.1, 140, 1, 0, 0, .05], [.07, 9, 1, .03, 1, .003]];
+export const AMAX = [0, 40, 240, 24, 20];   // by ammo type: shells, cells, rockets, slugs
+export const AT = [0, 1, 2, 3, 4, 2];        // ammo type of each weapon
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
 export const UP = [
@@ -31,7 +32,7 @@ export const UP = [
   ['OVERCHARGE', '+20% weapon damage.', () => pl.dmg += .2],
   ['RAPID CYCLER', '+15% fire rate.', () => pl.rate += .15],
   ['SERVOS', '+10% move speed.', () => pl.spd += .1],
-  ['DEEP POCKETS', '+50% ammo capacity. Full ammo.', () => { pl.cap += .5; for (let i = 1; i < 4; i++) pl.am[i] = AMAX[i] * pl.cap | 0; }],
+  ['DEEP POCKETS', '+50% ammo capacity. Full ammo.', () => { pl.cap += .5; for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0; }],
   ['SCAVENGER', '+3 health for each kill.', () => pl.leech += 3],
   ['WARHEADS', '+30% blast radius and damage.', () => pl.spl += .3],
   ['NANOWEAVE', 'Armour regenerates to 50.', () => pl.regen++],
@@ -45,7 +46,7 @@ export function upChoices() {
 export const say = (s) => { G.msg = s; G.mt = 3.5; };
 
 export function newRun() {
-  Object.assign(pl, { hp: 100, ar: 0, w: 0, own: [1, 0, 0, 0], am: [0, 0, 0, 0], mh: 100, dmg: 1, rate: 1, spd: 1, cap: 1, leech: 0, spl: 1, regen: 0 });
+  Object.assign(pl, { hp: 100, ar: 0, w: 0, own: [1, 0, 0, 0, 0, 0], am: [0, 0, 0, 0, 0], sc: 0, gr: 2, gm: 2, ups: [], mh: 100, dmg: 1, rate: 1, spd: 1, cap: 1, leech: 0, spl: 1, regen: 0 });
   G.floor = 1; G.kills = 0; G.time = 0;
   loadFloor();
 }
@@ -53,17 +54,18 @@ export function newRun() {
 export function loadFloor() {
   gen(G.seed, G.floor);
   R.setLevel(buildMesh());
-  Object.assign(pl, { x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, cd: 0, k: 0, bob: 0, gnd: 1, key: 0, ey: L.sy, sw: 1, hz: 0, hurt: 0, dc: 0, dt: 0 });
+  Object.assign(pl, { x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, cd: 0, k: 0, bob: 0, gnd: 1, key: 0, cells: 0, ey: L.sy, sw: 1, hz: 0, hurt: 0, dc: 0, dt: 0 });
   ents = []; shots = []; picks = []; bars = []; exitP = 0; seen.fill(0); FX.clear(); G.boss = 0;
   for (const s of L.sp) {
-    if (s.t[0] == 'e' && s.t[1] < 5) spawnEnemy(+s.t[1], s.x, s.y, s.z);
+    if (s.t == 'e') spawnEnemy(s.n, s.x, s.y, s.z, 0, s.el);
     else if (s.t == 'bar') bars.push({ x: s.x, y: s.y, z: s.z, hp: 15, f: 0 });
     else if (s.t == 'exit') exitP = s;
-    else picks.push({ t: s.t, x: s.x, y: s.y, z: s.z });
+    else picks.push({ t: s.t, n: s.n, x: s.x, y: s.y, z: s.z });
   }
   pdT = 0; G.shake = 0; lastPc = (L.sz | 0) * W + (L.sx | 0);
   music(G.seed, G.floor);
-  say(L.boss ? 'FLOOR ' + G.floor + ' // DESTROY THE OVERSEER' : 'FLOOR ' + G.floor + ' // FIND THE KEY');
+  G.obj = ['FIND THE KEY', 'COLLECT 3 POWER CELLS', 'DESTROY THE HIVES', 'DESTROY THE GUARDIAN'][L.obj];
+  say('FLOOR ' + G.floor + ' // ' + G.obj);
 }
 
 // ---------- collision
@@ -135,20 +137,22 @@ export function damage(d, x, z) {
   if (x != null) { G.dx = x; G.dz = z; G.dd = 1; }
   if (pl.hp <= 0) { pl.hp = 0; G.st = 3; sfx(22); }
 }
-function hurt(e, d, x, y, z) {
+// k: damage kind (see hit() in ai.js). (dx,dz): direction of the shot.
+export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0) {
   if (e.hp <= 0) return;
-  e.hp -= d; e.h = 1; wake(e);
+  e.hp -= hit(e, d, x, y, z, k, dx, dz); e.h = 1; wake(e);
   FX.burst(5, x, y, z, 5, .35, .04, 4, 2, .6, 0, 10);
   sfx(6, x, y, z, .5);
   G.hit = .15;
   if (e.hp <= 0) {
     const T = ET[e.tp], cy = e.y + T[3] / 2;
     G.kills++; pl.hp = min(pl.mh, pl.hp + pl.leech);
-    sfx(8, e.x, cy, e.z, 1, e.tp == 4 ? .5 : 1);
+    sfx(8, e.x, cy, e.z, 1, e == G.boss ? .5 : 1);
     FX.boom(e.x, cy, e.z, T[2] * 2.2);
-    FX.gib(e.tp == 4 ? 40 : 7 + T[2] * 8 | 0, e.x, cy, e.z, e.c);
-    if (e.tp == 4) { G.boss = 0; G.shake = 2; say('OVERSEER DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5); }
-    else if (rnd() < .35) { const o = ['hp', 'ar', 'a1', 'a2', 'a3'].filter((t, i) => i < 2 || pl.own[i - 1]); picks.push({ t: o[rnd() * o.length | 0], x: e.x, y: ground(e.x, e.z, .2), z: e.z }); }
+    FX.gib(e == G.boss ? 40 : 7 + T[2] * 8 | 0, e.x, cy, e.z, e.c);
+    died(e);
+    if (e == G.boss) { G.boss = 0; G.shake = 2; say('GUARDIAN DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5); }
+    else if (rnd() < .35) { const n = rnd() * 5 | 0; picks.push({ t: n < 1 ? 'hp' : n < 2 ? 'ar' : 'a', n: 1 + rnd() * 4 | 0, x: e.x, y: ground(e.x, e.z, .2), z: e.z }); }
   }
 }
 // who: 0 enemy rocket (hurts the player), 1 player rocket (hurts enemies, player less), 2 barrel (hurts all)
@@ -159,7 +163,7 @@ function explode(x, y, z, r, d, who) {
   G.shake = max(G.shake, clamp(1.6 - pd / 9, 0, 1.2));
   const vis = (tx, ty, tz) => { const l = hypot(tx - x, ty - y - .1, tz - z) || 1; return !ray(x, y + .1, z, (tx - x) / l, (ty - y - .1) / l, (tz - z) / l, l, 1).w; };
   if (pd < r && vis(pl.x, pl.y + .9, pl.z)) { damage(d * (1 - pd / r) * (who == 1 ? .4 : who ? .7 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
-  if (who) for (const e of ents) { const T = ET[e.tp], q = max(0, hypot(e.x - x, e.y + T[3] / 2 - y, e.z - z) - T[2]); if (q < r && vis(e.x, e.y + T[3] / 2, e.z)) hurt(e, d * (1 - q / r), e.x, e.y + T[3] / 2, e.z); }
+  if (who) for (const e of ents) { const T = ET[e.tp], q = max(0, hypot(e.x - x, e.y + T[3] / 2 - y, e.z - z) - T[2]); if (q < r && vis(e.x, e.y + T[3] / 2, e.z)) hurt(e, d * (1 - q / r), e.x, e.y + T[3] / 2, e.z, 2, e.x - x, e.z - z); }
   for (const b of bars) if (b.hp > 0 && hypot(b.x - x, b.z - z) < r) { b.hp = 0; b.f = .1 + rnd() * .2; }
 }
 
@@ -167,12 +171,13 @@ function explode(x, y, z, r, d, who) {
 export function setW(i) { if (pl.own[i] && i != pl.w) { pl.w = i; pl.sw = 1; pl.cd = max(pl.cd, .25); } }
 function fire() {
   const w = pl.w, [cd, dmg, n, spr, kind, kick] = WP[w];
-  if (w && pl.am[w] < 1) {
+  const at = AT[w];
+  if (w && pl.am[at] < 1) {
     sfx(19); pl.cd = .3;
-    for (const i of [2, 1, 0]) if (pl.own[i] && (!i || pl.am[i] > 0)) { setW(i); break; }
+    for (const i of [2, 1, 0]) if (pl.own[i] && (!i || pl.am[AT[i]] > 0)) { setW(i); break; }
     return;
   }
-  if (w) pl.am[w]--;
+  if (w) pl.am[at]--;
   pl.cd = cd / pl.rate; pl.k = 1; G.noise = 1; sfx(w); pl.pitch += kick; G.shake = max(G.shake, kick * 5);
   const cy = cos(pl.yaw), sy = sin(pl.yaw), cp = cos(pl.pitch), sp = sin(pl.pitch);
   const fx = cp * sy, fy = sp, fz = -cp * cy, ux = -sy * sp, uy = cp, uz = cy * sp, c = R.cam;
@@ -187,7 +192,7 @@ function fire() {
     const h = ray(c.x, c.y, c.z, dx, dy, dz, 90), hx = c.x + dx * h.t, hy = c.y + dy * h.t, hz = c.z + dz * h.t;
     if (!kind) {
       FX.beam(mx, my, mz, hx, hy, hz, .014, 1.6, 1.1, .5, .07);
-      if (h.e) hurt(h.e, dmg * pl.dmg, hx, hy, hz);
+      if (h.e) hurt(h.e, dmg * pl.dmg, hx, hy, hz, 0, dx, dz);
       else if (h.b) { h.b.hp -= dmg; FX.burst(4, hx, hy, hz, 4, .3, .04, 4, 2, .6, 0, 10); }
       else if (h.w) { FX.hit(hx, hy, hz, h.nx, h.ny, h.nz, 4, 2.4, .8); if (i < 2) sfx(5, hx, hy, hz, .4); }
     } else {
@@ -284,7 +289,7 @@ export function update(dt) {
       else {
         FX.burst(6, s.x, s.y, s.z, 4, .3, .05, col[0] * 3, col[1] * 3, col[2] * 3, 0, 8);
         FX.flash(s.x, s.y, s.z, 3.5, col[0] * 2, col[1] * 2, col[2] * 2, .12);
-        if (hitE) hurt(hitE, s.d, s.x, s.y, s.z); else if (hit == 2) damage(s.d, s.x - s.vx, s.z - s.vz); else sfx(5, s.x, s.y, s.z, .25);
+        if (hitE) hurt(hitE, s.d, s.x, s.y, s.z, 1, s.vx, s.vz); else if (hit == 2) damage(s.d, s.x - s.vx, s.z - s.vz); else sfx(5, s.x, s.y, s.z, .25);
       }
     } else if (s.k & 1) FX.spawn(s.x, s.y, s.z, (rnd() - .5), (rnd() - .5), (rnd() - .5), .5, .16, .02, .018, .016, .35, -.5);
   }
@@ -306,26 +311,31 @@ export function update(dt) {
   // --- pickups
   picks = picks.filter((p) => {
     if (hypot(p.x - pl.x, p.z - pl.z) > .9 || abs(p.y - pl.y) > 1.6) return 1;
-    const t = p.t, n = +t[1], cap = (i) => AMAX[i] * pl.cap | 0;
+    const t = p.t, n = p.n, cap = (i) => AMAX[i] * pl.cap | 0;
     if (t == 'hp') { if (pl.hp >= pl.mh) return 1; pl.hp = min(pl.mh, pl.hp + 25); say('+25 HEALTH'); }
     else if (t == 'ar') { if (pl.ar >= 100) return 1; pl.ar = min(100, pl.ar + 30); say('+30 ARMOUR'); }
     else if (t == 'key') { pl.key = 1; say('KEY ACQUIRED // FIND THE EXIT'); sfx(12); }
-    else if (t[0] == 'a') { if (pl.am[n] >= cap(n)) return 1; pl.am[n] = min(cap(n), pl.am[n] + [0, 8, 40, 4][n]); say('+' + ['', 'SHELLS', 'CELLS', 'ROCKETS'][n]); }
-    else { pl.am[n] = min(cap(n), pl.am[n] + [0, 12, 80, 6][n]); if (!pl.own[n]) { pl.own[n] = 1; setW(n); } say(WN[n] + ' ACQUIRED'); sfx(11); }
-    if (t[0] != 'w' && t != 'key') sfx(10);
+    else if (t == 'cell') { pl.cells++; say('POWER CELL ' + pl.cells + ' / 3'); sfx(12); }
+    else if (t == 'a') { if (pl.am[n] >= cap(n)) return 1; pl.am[n] = min(cap(n), pl.am[n] + [0, 8, 40, 4, 5][n]); say('+' + ['', 'SHELLS', 'CELLS', 'ROCKETS', 'SLUGS'][n]); }
+    else if (t == 'w') { const a = AT[n]; pl.am[a] = min(cap(a), pl.am[a] + [0, 12, 80, 6, 8][a]); if (!pl.own[n]) { pl.own[n] = 1; setW(n); } say(WN[n] + ' ACQUIRED'); sfx(11); }
+    else return 1;   // not in the base version
+    if (t != 'w' && t != 'key' && t != 'cell') sfx(10);
     G.pf = 1;
     return 0;
   });
 
   // --- exit
   if (exitP) {
-    const d = hypot(exitP.x - pl.x, exitP.z - pl.z), open = L.boss ? !G.boss : pl.key;
+    const d = hypot(exitP.x - pl.x, exitP.z - pl.z), open = exitOpen();
     if (d < 1 && abs(exitP.y - pl.y) < 1) {
       if (open) { G.st = 2; sfx(18); }
-      else if (!exitP.w) { exitP.w = 1; say(L.boss ? 'LOCKED // DESTROY THE OVERSEER' : 'LOCKED // FIND THE KEY'); sfx(23); }
+      else if (!exitP.w) { exitP.w = 1; say('LOCKED // ' + G.obj); sfx(23); }
     } else if (d > 2) exitP.w = 0;
   }
 }
+
+// The exit opens when the objective of the floor is complete.
+export const exitOpen = () => L.boss ? !G.boss : [pl.key, pl.cells > 2, !ents.some((e) => e.tp == 10)][L.obj];
 
 // ---------- draw
 export function draw(t, dt) {
@@ -343,13 +353,13 @@ export function draw(t, dt) {
   for (const d of L.doors) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); PR.prop('door', M, t); }
   drawEnemies(t);
   for (const p of picks) {
-    trs(M, MD.ID, p.x, p.y, p.z); PR.pickup(p.t, M, t + p.x);
-    const k = p.t == 'hp' ? [.1, .8, .2] : p.t == 'key' ? [1, .7, .1] : p.t == 'ar' ? [.2, .4, 1] : [.6, .5, .4];
+    trs(M, MD.ID, p.x, p.y, p.z); PR.pickup(p.t, M, t + p.x, p.n);
+    const k = p.t == 'hp' ? [.1, .8, .2] : p.t == 'key' || p.t == 'cell' ? [1, .7, .1] : p.t == 'ar' ? [.2, .4, 1] : [.6, .5, .4];
     R.light(p.x, p.y + .6, p.z, 2.6, k[0], k[1], k[2]);
   }
   for (const b of bars) { trs(M, MD.ID, b.x, b.y, b.z); PR.prop('bar', M, t); }
   if (exitP) {
-    const on = L.boss ? !G.boss : pl.key;
+    const on = exitOpen();
     trs(M, MD.ID, exitP.x, exitP.y, exitP.z); PR.prop('exit', M, t, { on });
     // beacon: a light that turns around the pad
     R.light(exitP.x + cos(t * 3) * 1.6, exitP.y + 1.4, exitP.z + sin(t * 3) * 1.6, 6.5, on ? .2 : 1.6, on ? 1.8 : .2, on ? .6 : .1);

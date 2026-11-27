@@ -4,27 +4,30 @@ import { rng } from './math.js';
 
 // Material layers (order must agree with mats.glsl)
 export const CONC = 0, BRICK = 1, PANEL = 2, TILE = 3, PLATE = 4, STONE = 5, TRIM = 6, HAZ = 7, LAMP = 8, CRATE = 9,
-  DOOR = 10, TECH = 11, ROBOT = 12, GUN = 13, SLUDGE = 14, GRATE = 15, CEIL = 16, RUST = 17, SCREEN = 18, PLAIN = 19, NMAT = 20;
+  DOOR = 10, TECH = 11, ROBOT = 12, GUN = 13, SLUDGE = 14, GRATE = 15, CEIL = 16, RUST = 17, SCREEN = 18, PLAIN = 19,
+  CRACK = 20, HEX = 21, GREEBLE = 22, ORGANIC = 23, FROST = 24, LAVA = 25, CABLE = 26, SIGN = 27, NMAT = 28;
 
 export const W = 96, N = W * W;
 export const F = new Float32Array(N), C = new Float32Array(N), RR = new Float32Array(N);
 export const RD = new Uint8Array(N), FM = new Uint8Array(N), CM = new Uint8Array(N), WM = new Uint8Array(N), SM = new Uint8Array(N);
-export const FL = new Uint8Array(N);   // flags: 1 door, 2 hazard, 4 corridor, 8 keep clear, 16 used
+export const FL = new Uint8Array(N);   // flags: 1 door, 2 sludge, 4 corridor, 8 keep clear, 16 used, 32 pit, 64 open sky
 export const RM = new Uint8Array(N);   // room index, 255 = none
 export const DI = new Uint8Array(N);   // door index + 1
 export const DS = new Int16Array(N);   // walk distance from the start cell, -1 = not reachable
 export const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
 
-// Themes: wall materials, floor, ceiling, corridor wall/floor, trim, light colour, fog colour, ambient
+// Themes (one for each sector): wall materials, floor, ceiling, corridor wall/floor, trim, light colour, accent light colour,
+// fog colour, ambient, sky glow colour
 export const THEMES = [
-  { w: [BRICK, CONC, BRICK], f: [PLATE, TILE], c: CEIL, cw: CONC, cf: PLATE, t: TRIM, l: [1, .62, .3], fog: [.035, .022, .015], amb: [.05, .042, .04] },
-  { w: [PANEL, TECH, PANEL], f: [TILE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: TRIM, l: [.6, .85, 1], fog: [.012, .022, .035], amb: [.035, .045, .06] },
-  { w: [STONE, BRICK, RUST], f: [STONE, GRATE], c: STONE, cw: STONE, cf: STONE, t: RUST, l: [.55, 1, .5], fog: [.012, .028, .014], amb: [.035, .05, .035] },
-  { w: [RUST, TECH, PANEL], f: [GRATE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: RUST, l: [1, .28, .18], fog: [.03, .004, .006], amb: [.05, .02, .022] },
+  { w: [BRICK, CONC, BRICK], f: [PLATE, TILE], c: CEIL, cw: CONC, cf: PLATE, t: TRIM, l: [1, .62, .3], l2: [.2, .6, 1], fog: [.035, .022, .015], amb: [.05, .042, .04], sky: [1, .5, .2], name: 'FOUNDRY' },
+  { w: [PANEL, TECH, PANEL], f: [TILE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: TRIM, l: [.6, .85, 1], l2: [1, .5, .2], fog: [.012, .022, .035], amb: [.035, .045, .06], sky: [.4, .7, 1], name: 'CRYO STACKS' },
+  { w: [STONE, BRICK, RUST], f: [STONE, GRATE], c: STONE, cw: STONE, cf: STONE, t: RUST, l: [.55, 1, .5], l2: [1, .3, .8], fog: [.012, .028, .014], amb: [.035, .05, .035], sky: [.3, 1, .4], name: 'OVERGROWTH' },
+  { w: [RUST, TECH, PANEL], f: [GRATE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: RUST, l: [1, .28, .18], l2: [1, .8, .5], fog: [.03, .004, .006], amb: [.05, .02, .022], sky: [1, .15, .1], name: 'THE CORE' },
 ];
 
 // Dynamic level data
-export const L = { rooms: [], doors: [], lights: [], sp: [], sx: 0, sy: 0, sz: 0, syaw: 0, th: THEMES[0], boss: 0 };
+// boss: 0 or the enemy type of the boss. obj: 0 key, 1 power cells, 2 hives, 3 boss. pads: jump pads. haz: hazards.
+export const L = { rooms: [], doors: [], lights: [], sp: [], sx: 0, sy: 0, sz: 0, syaw: 0, th: THEMES[0], boss: 0, sec: 0, sub: 0, obj: 0, pads: [], haz: [], name: '' };
 
 export const solid = (i) => F[i] >= C[i];
 // Floor height of cell i at its edge in direction d
@@ -71,9 +74,10 @@ export function gen(seed, floor) {
 
 function build(R, floor) {
   const ri = (a, b) => a + R() * (b - a + 1) | 0;   // integer in [a,b]
-  const boss = floor % 5 == 0;
-  const th = L.th = THEMES[(floor - 1) / 2 % 4 | 0];
-  L.boss = boss;
+  const sec = L.sec = ((floor - 1) / 3 | 0) % 4, boss = (L.sub = (floor - 1) % 3) == 2;
+  const th = L.th = THEMES[sec];
+  L.boss = boss ? [4, 11, 12, 13][sec] : 0; L.name = th.name; L.pads = []; L.haz = [];
+  L.obj = boss ? 3 : floor < 2 ? 0 : ri(0, 2);
   F.fill(99); C.fill(-99); RR.fill(0); FL.fill(0); RM.fill(255); DI.fill(0);
   WM.fill(th.cw); SM.fill(th.t); FM.fill(th.cf); CM.fill(th.c);
   const blk = new Uint8Array(N);
@@ -87,7 +91,7 @@ function build(R, floor) {
     if (boss) w = h = rooms.length ? 28 : 8;
     const x = ri(3, S - w - 3), z = ri(3, S - h - 3);
     if (rooms.some((r) => x < r.x1 + 5 && x + w + 5 > r.x && z < r.z1 + 5 && z + h + 5 > r.z)) continue;
-    rooms.push({ x, z, w, h, x1: x + w, z1: z + h, cx: x + w / 2, cz: z + h / 2, y: 0, ok: 0, ch: 3 + (w * h > 80 ? 1 + R() * 1.5 : R() * .8), wm: th.w[ri(0, 2)], fm: th.f[ri(0, 1)], lk: [] });
+    rooms.push({ x, z, w, h, x1: x + w, z1: z + h, cx: x + w / 2, cz: z + h / 2, y: 0, ok: 0, k: 0, ch: 3 + (w * h > 80 ? 1 + R() * 1.5 : R() * .8), wm: th.w[ri(0, 2)], fm: th.f[ri(0, 1)], lk: [] });
   }
   if (rooms.length < (boss ? 2 : 5)) return 0;
   for (const r of rooms) for (let z = r.z - 1; z <= r.z1; z++) for (let x = r.x - 1; x <= r.x1; x++) blk[z * W + x] = 1;
@@ -181,7 +185,7 @@ function build(R, floor) {
     for (const [dd, r] of [[da, a], [db, b]]) {
       for (const i of dd.c) { F[i] = r.y; C[i] = r.y + 2.4; FL[i] |= 1; FM[i] = TRIM; WM[i] = r.wm; if (slab) DI[i] = doors.length + 1; }
       const i = dd.c[0];
-      const d = { x: i % W + (dd.s % 2 ? 1 : .5), z: (i / W | 0) + (dd.s % 2 ? .5 : 1), y: r.y, ax: dd.s % 2, o: 0, c: dd.c, s: dd.s, r: r.i };
+      const d = { x: i % W + (dd.s % 2 ? 1 : .5), z: (i / W | 0) + (dd.s % 2 ? .5 : 1), y: r.y, ax: dd.s % 2, o: 0, c: dd.c, s: dd.s, r: r.i, lk: 0 };
       r.dr = r.dr || []; r.dr.push(d);
       if (slab) doors.push(d);
     }
@@ -289,33 +293,40 @@ function build(R, floor) {
     r.d = DS[(r.cz | 0) * W + (r.cx | 0)];
     if (r.d < 0) { const s = spot(r); if (!s) return 0; r.d = DS[(s.z | 0) * W + (s.x | 0)]; }
   }
-  const add = (t, r, o) => { const s = spot(r); if (s) sp.push(Object.assign(s, { t }, o)); return s; };
+  const add = (t, r, n) => { const s = spot(r); if (s) sp.push(Object.assign(s, { t, n })); return s; };
 
-  // --- contents. Spawn types: e0..e4 enemies, key, exit, hp, ar, a1..a3 ammo, w1..w3 weapons, bar
+  // --- contents. See the spawn list in the specification: { t, n, x, y, z }
   const order = live.slice(1).sort((a, b) => b.d - a.d);
+  r0.k = 4;
   if (boss) {
     const r = live[1];
-    sp.push({ t: 'e4', x: r.cx, y: r.y, z: r.cz });
+    r.k = 6; r.pts = [];
+    sp.push({ t: 'e', n: L.boss, x: r.cx, y: r.y, z: r.cz });
     if (!add('exit', r)) return 0;
-    for (const t of ['hp', 'hp', 'ar', 'a1', 'a2', 'a2', 'a3', 'a3']) add(t, r);
-    for (const t of ['hp', 'ar', 'a1', 'a2', 'a3']) add(t, r0);
+    for (let i = 0; i < 14; i++) { const s = spot(r); if (s) r.pts.push(s); }
+    for (const t of ['hp', 'hp', 'ar']) add(t, r);
+    for (const n of [1, 2, 2, 3, 3, 4]) add('a', r, n);
+    add('hp', r0); add('ar', r0);
+    for (const n of [1, 2, 3, 4]) add('a', r0, n);
   } else {
-    if (!add('key', order[0]) || !add('exit', order[1])) return 0;
-    const wp = floor == 1 ? 'w1' : floor == 2 ? 'w2' : floor == 4 ? 'w3' : floor > 2 && R() < .5 ? 'w' + ri(1, 3) : 0;
-    if (wp) add(wp, order[2 % order.length]);
+    if (!add('exit', order[1])) return 0;
+    if (L.obj == 0 && !add('key', order[0])) return 0;
+    if (L.obj) for (let i = 0; i < 3; i++) if (!add(L.obj < 2 ? 'cell' : 'e', order[i * 2 % order.length], 10)) return 0;
+    const wp = { 1: 1, 2: 2, 4: 3, 5: 4, 7: 5 }[floor] || (R() < .5 ? ri(1, Math.min(5, floor)) : 0);
+    if (wp) add('w', order[2 % order.length], wp);
     for (const r of live) {
       const area = r.w * r.h;
       if (r.i) {
         let n = Math.round(area / 48 * (.6 + floor * .16) + R() * .8);
         while (n-- > 0) {
           const q = R() * Math.min(floor + 1, 9);
-          add('e' + (q < 1.6 ? 0 : q < 3 ? 1 : q < 4.2 ? 2 : q < 5.2 ? 3 : ri(0, 3)), r);
+          add('e', r, q < 1.6 ? 0 : q < 3 ? 1 : q < 4.2 ? 2 : q < 5.2 ? 3 : ri(0, 3));
         }
-        for (let n = ri(1, 2); n--;) add(['hp', 'ar', 'a1', 'a2', 'a3', 'hp', 'a2', 'hp'][ri(0, 7)], r);
+        for (let n = ri(1, 2); n--;) { const q = ri(0, 7); q < 3 ? add('hp', r) : q < 4 ? add('ar', r) : add('a', r, q - 3); }
       }
       for (let n = area > 60 ? ri(0, 3) : ri(0, 1); n--;) add('bar', r);
     }
-    add('a1', r0);
+    add('a', r0, 1);
   }
   // start direction: the longest open view
   let far = 0;

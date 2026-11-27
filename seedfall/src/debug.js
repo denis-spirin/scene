@@ -1,6 +1,7 @@
 // Debug hooks for the headless tools. This module is not in the release build.
 import * as R from './render.js';
 import * as GM from './game.js';
+import * as AI from './ai.js';
 import * as FX from './fx.js';
 import { L, F, C, RR, DI, FL, W, N, NMAT, THEMES, flood, canStep, DX, DZ } from './level.js';
 import * as LV from './level.js';
@@ -14,7 +15,7 @@ export function debugInit(api) {
   let fr = 0, view = 0, bot = 0, bt = 0;
   const M = m4(), BD = new Int16Array(N);
   const D = window.D = {
-    ready: 1, R, L, G, GM, MD, PR, LV, pl, api, hold: 0,
+    ready: 1, R, L, G, GM, AI, MD, PR, LV, pl, api, hold: 0,
     cam: R.cam,
     // waits for n rendered frames
     frames: (n) => new Promise((ok) => { const e = fr + n; const w = () => fr >= e ? ok() : setTimeout(w, 30); w(); }),
@@ -46,8 +47,8 @@ export function debugInit(api) {
     pre: (dt) => {
       if (!bot || G.st != 1) return;
       // target: key, then exit (boss floors: the boss, then the exit)
-      const key = GM.picks.find((p) => p.t == 'key');
-      const tg = L.boss ? (G.boss || GM.exitP) : (!pl.key && key) || GM.exitP;
+      // target: the objective of the floor (key, power cell, hive, boss), then the exit
+      const tg = GM.exitOpen() ? GM.exitP : G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP;
       if ((bt -= dt) < 0) { bt = .4; flood((tg.z | 0) * W + (tg.x | 0), BD); }
       const ci = (pl.z | 0) * W + (pl.x | 0);
       let mx = tg.x - pl.x, mz = tg.z - pl.z;
@@ -61,11 +62,11 @@ export function debugInit(api) {
       let e = 0, bd = 40;
       for (const o of GM.ents) { const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (o.los && d < bd) { bd = d; e = o; } }
       if (e) {
-        const h = [.35, 1.2, .35, 1.3, 2][e.tp];
+        const h = AI.ET[e.tp][3] * .6;
         pl.yaw = Math.atan2(e.x - pl.x, pl.z - e.z); pl.pitch = Math.atan2(e.y + h - pl.y - 1.6, bd);
         if (L.boss && bd < 9) { mx = -mx; mz = -mz; }
         // best weapon with ammo
-        for (let i = 3; i >= 0; i--) if (pl.own[i] && (!i || pl.am[i] > 0) && !(i == 3 && bd < 6)) { GM.setW(i); break; }
+        for (let i = 5; i >= 0; i--) if (pl.own[i] && (!i || pl.am[GM.AT[i]] > 0) && !(i == 3 && bd < 6)) { GM.setW(i); break; }
       } else { pl.yaw = Math.atan2(mx, -mz); pl.pitch = 0; }
       IN.fire = e ? 1 : 0;
       const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw);
@@ -101,9 +102,9 @@ export function debugInit(api) {
       const s = view.st || {}, c = R.cam, d = s.d || 2.6;
       R.light(c.x + 1, c.y + .5, c.z, 9, .5, .47, .42);
       if (view.kind == 'e') {
-        const hy = [.4, .9, 1.2, 1.1, 1.75][view.type];
+        const hy = AI.ET[view.type][3] * .55;
         c.y = hy + .3; c.pitch = -.1;
-        trs(M, MD.ID, c.x, s.fly ? 1 : 0, c.z - d * [.75, 1, .8, 1.3, 2.4][view.type], 0, s.yaw ?? .5, 0);
+        trs(M, MD.ID, c.x, s.fly ? 1 : 0, c.z - d * (.5 + AI.ET[view.type][3] * .55), 0, s.yaw ?? .5, 0);
         MD.enemy(view.type, M, Object.assign({ t, w: s.anim ? t * 6 : 0, a: s.anim ? Math.max(0, 1 - t % 1.5) : 0, h: 0, s: .3, c: [.75, .8, .85] }, s));
       } else if (view.kind == 'w') {
         trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);

@@ -13,10 +13,12 @@ test('every floor can be completed on foot', () => {
     flood(cell({ x: L.sx, z: L.sz }));
     const exit = L.sp.find((s) => s.t == 'exit');
     assert.ok(exit && DS[cell(exit)] >= 0, id + ': exit must be reachable');
-    if (floor % 5) {
-      const key = L.sp.find((s) => s.t == 'key');
-      assert.ok(key && DS[cell(key)] >= 0, id + ': key must be reachable');
-    } else assert.ok(L.sp.some((s) => s.t == 'e4'), id + ': boss floor must have a boss');
+    if (L.boss) assert.ok(L.sp.some((s) => s.t == 'e' && s.n == L.boss), id + ': boss floor must have a boss');
+    else {
+      const need = L.sp.filter((s) => [s.t == 'key', s.t == 'cell', s.t == 'e' && s.n == 10][L.obj]);
+      assert.equal(need.length, L.obj ? 3 : 1, id + ': objective items');
+      for (const o of need) assert.ok(DS[cell(o)] >= 0, id + ': objective must be reachable');
+    }
     for (const r of L.rooms) for (const d of r.dr) for (const c of d.c) assert.ok(DS[c] >= 0, id + ': door must be reachable');
     for (const s of L.sp) assert.ok(F[cell(s)] < C[cell(s)], id + ': ' + s.t + ' must not be in a wall');
     assert.ok(L.lights.length > 0 && L.lights.length <= 63, id + ': light count ' + L.lights.length);

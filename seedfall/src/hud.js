@@ -1,5 +1,5 @@
 // HUD and screens (HTML above the canvas).
-import { G, pl, WN, UP, seen, picks, exitP } from './game.js';
+import { G, pl, WN, AT, UP, seen, picks, exitP } from './game.js';
 import { W, F, C, FL } from './level.js';
 
 const $ = (i) => document.getElementById(i);
@@ -10,7 +10,7 @@ let sl = '';
 export function hud() {
   T('hp', Math.ceil(pl.hp)).style.color = pl.hp < 30 ? '#f54' : '';
   T('ar', pl.ar | 0);
-  T('am', pl.w ? pl.am[pl.w] : '∞');
+  T('am', pl.w ? pl.am[AT[pl.w]] : '∞');
   T('wn', WN[pl.w]);
   T('fl', 'Floor ' + G.floor);
   T('ky', pl.key ? '◆ Key' : '');
@@ -44,7 +44,7 @@ export function minimap() {
   }
   const dot = (o, c) => { if (seen[(o.z | 0) * W + (o.x | 0)]) { mm.fillStyle = c; mm.fillRect(o.x * S - 3, o.z * S - 3, 6, 6); } };
   if (exitP) dot(exitP, '#3f8');
-  for (const p of picks) if (p.t == 'key') dot(p, '#fe3');
+  for (const p of picks) if (p.t == 'key' || p.t == 'cell') dot(p, '#fe3');
   mm.restore();
   mm.fillStyle = '#fff'; mm.beginPath(); mm.moveTo(75, 69); mm.lineTo(79, 79); mm.lineTo(71, 79); mm.fill();
 }

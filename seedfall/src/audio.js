@@ -45,7 +45,7 @@ function syn(e) {
 }
 
 // Buffer i, synthesized on first use (the rest are made in the background after audioInit).
-const gb = i => B[i] || (B[i] = syn(E[i]));
+const gb = i => B[i] || (B[i] = syn(E[i] || E[i % 24]));
 
 // Plays buffer b at time t: source -> gain -> panner -> d. Returns the panner (for extra sends).
 const pl = (b, t, g, rt, pn, d, e) => {
@@ -153,6 +153,8 @@ function tick() {
 }
 
 export function intensity(v) { IT = v; }
+
+export function volume(a, b) { }
 
 export function mute() {
   M = !M;
