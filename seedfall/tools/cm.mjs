@@ -1,6 +1,7 @@
 // Context-mixing compressor + matching decoder generator.
-// The model starts from Roadroller's (sparse hashed contexts, logistic mixing) and adds a word
-// context, extra state contexts, two mixers and a cache-friendly table layout; stretch is a table.
+// The model starts from Roadroller's (sparse hashed contexts, logistic mixing) and adds state
+// contexts (quote, word, nesting, char classes), indirect contexts, hash check bits, two mixers
+// and an SSE stage; stretch is a table. See core() below.
 // The entropy coder is rANS with a radix-63230 output alphabet: UTF-16 code units that survive
 // HTML and JS string parsing, ~15.95 bits per 2 bytes.
 
@@ -45,36 +46,62 @@ export const toUnits = (digits) => {
 
 // Model core as JS source, shared by the encoder (run in node) and the decoder (run in the page),
 // so both compute exactly the same probabilities. `bit` is the code that sets b from u = P(bit=1).
-// Inputs to the mixers, one adaptive-rate probability each:
-//  - n sparse hashed contexts of previous bytes (Roadroller style), sel = list of byte offsets;
-//  - wm: word context, hash of the current run of ASCII letters;
-//  - ex: extra contexts, {u: state update code run after each byte (byte in c), h: hash expression}.
-// Context slots live in one Int32Array (prob<<4 | count), model-major: h[m] holds the model offset,
-// so the slots for the bits of one byte context are adjacent (few cache misses).
-// Two logistic mixers (weights selected by the partial byte / by the previous byte), averaged in
-// the stretched domain. q: in-string flag (quote model).
+//
+// Contexts (one mixer input each):
+//  - ex: list of {v: state variable declarations, u: state update run after each byte (byte in c;
+//    f: c is a letter, n: c is a digit), h: context expression (optional)}. The quote state q,
+//    word hash, paren depth etc. live here (pool of candidates: POOL in tune.mjs);
+//  - sel: sparse contexts, hash of the bytes at the given offsets (Roadroller style).
+// Every context value is hashed with its model number (and, with p.q, the quote state q) to a
+// slot index (top cb bits) and a 12-bit check value (low bits). A slot in the shared table z
+// holds check<<20 | p<<4 | n: p = P(bit=1) in P bits, n = update count (rate 1/(n+1/rb),
+// n <= mc). The slots for the bits of one byte context are adjacent (h + partial byte c).
+// A slot whose check differs belongs to another context: it is reset (p = 1/2, input 0) and
+// taken over. This keeps the table small: collisions no longer give false confident inputs.
+// ind: indirect contexts. For each key expression: the byte that followed the last occurrence of
+// the key (shared hashed table F), combined with the previous byte.
+// Two mixers: weight set selected by mx[0] (default: partial byte) and mx[1] (previous byte);
+// outputs averaged in the stretched domain. mx[i] = [expression, size / 2^ib].
+// apm: SSE stage on ap = [context expression, size / 2^ib] (default: previous byte, partial byte),
+// interpolated between 33 buckets of the stretched probability, rate 1/ar.
+// The output is (p + apm * sse) / (1 + apm).
 function core(p, len, ib, bit) {
-  const { sel, P, cb, mc, rb, lr, q: useQ, wm, ex = [] } = p;
-  const n = sel.length, M = (1 << cb) - 1, K = n + (wm ? 1 : 0) + ex.length;
+  const { sel, ex = [], P, cb, mc, rb, lr, apm, ar = 20, ap = [`d<<${ib}|c`, 1 << ib], ind = [], mx = [['c', 1], ['d', 1]] } = p;
+  // table sizes of the mixer selectors and of the SSE context are given in units of 2^ib
+  const M0 = mx[0][1] << ib, M1 = mx[1][1] << ib;
+  // Outside the bit loop c is the previous byte; inside it, d is (d = 0 before the first byte).
+  const pc = (e) => e.replace(/o\[l-1\]/g, 'c');
+  const xh = ex.filter((x) => x.h), K = xh.length + ind.length + sel.length;
+  const PM = (1 << P) - 1, CS = P + 4, H = 1 << P + 3, TB = (1 << cb) + 256, SH = 29 - P;
   const sels = sel.map((s) => s.join('')).join(0); // offsets are single digits (1..9)
-  const qc = useQ ? '+(q?129:0)' : '';
-  const exv = ['Y', 'R', 'Q'].filter((v) => ex.some((x) => (x.u + x.h).includes(v))).map((v) => v + '=0,').join('');
-  return `let T=${2 << P},S=[],z=new Int32Array(${(K << cb) + 256}).fill(${1 << P + 3}),w=new Float64Array(${K << 9}),` +
-    `e=[],h=[],g=[],x=0,r=0,${useQ ? 'q=0,' : ''}${wm ? 'H=0,' : ''}${exv}l=0,a,b,c,i,j,k,m,t,u,E,G,Z,N,X=t=>1/(1+Math.exp(-t)),v=${JSON.stringify(sels)}.split(0);` +
+  const vars = ex.filter((x) => x.v).map((x) => x.v + ',').join('');
+  const us = ex.filter((x) => x.u).map((x) => pc(x.u)).join(';'); // state updates
+  const ms = (x) => /^\w+$/.test(x) ? x : `(${x})`;
+  return `let X=t=>1/(1+Math.exp(-t)),T=${2 << P},S=[],z=new Int32Array(${TB}),w=new Float64Array(${(M0 + M1)* K}),` +
+    (apm ? `A=new Float64Array(${33 * ap[1] << ib}).map((_,i)=>X(i%33/2-8)),` : '') +
+    (ind.length ? `F=new Int32Array(1<<20),y=[],` : '') +
+    `e=[],g=[],C=[],h,x=0,r=0,l=0,${vars}a,b,c,i,j,k,m,t,u,I,V,O,K,Z,G,d,f,n,v=${JSON.stringify(sels)}.split(0);` +
+    // stretch table
     `for(i=0;i<${1 << P};)S[i]=Math.log((a=i++*2+1)/(T-a));` +
     `for(;l<${len};){` +
-      `for(m=0;m<${n};m++){a=0;for(k of v[m])a=a*997+(o[l-k]|0)|0;h[m]=a*997${qc}&${M}|m<<${cb}}` +
-      (wm ? `h[${n}]=H*997${qc}&${M}|${n << cb};` : '') +
-      ex.map((x, i) => `h[${n + (wm ? 1 : 0) + i}]=(${x.h})*997&${M}|${n + (wm ? 1 : 0) + i << cb};`).join('') +
-      `for(G=${K << 8}+(o[l-1]|0)*${K},c=1;c<${1 << ib};c=c*2+b){` +
-        `for(t=E=m=0;m<${K};m++)g[m]=j=h[m]+c,t+=w[m+c*${K}]*(e[m]=S[z[j]>>4]),E+=w[m+G]*e[m];` +
-        `Z=X(t);N=X(E);u=${(2 << P) - 1}*X((t+E)/2)|1;` + bit +
-        `for(m=0;m<${K};m++)j=g[m],k=z[j],i=k&15,i+=i<${mc},k>>=4,z[j]=k+(((b<<${P})-k<<${29 - P})/(i+1/${rb})>>${29 - P})<<4|i,` +
-          `w[m+c*${K}]+=e[m]/${lr}*(b-Z),w[m+G]+=e[m]/${lr}*(b-N)` +
+      `h=[${xh.map((x) => pc(x.h))}${ind.length ? `${xh.length ? ',' : ''}...y.map(i=>F[i]<<${ib}|c)` : ''}];` +
+      `for(k of v){a=0;for(j of k)a=a*997+o[l-j]|0;h.push(a)}` +
+      `for(m=0;m<${K};m++)j=Math.imul((h[m]^m<<24)*997${p.q ? '+q' : ''},2654435761),C[m]=j&4095,h[m]=j>>>${32 - cb};` +
+      `for(d=c|0,c=1;c<${1 << ib};c=c*2+b){` +
+        `for(m=0;m<${K};m++)g[m]=j=h[m]+c,k=z[j],k>>>${CS}^C[m]&&(z[j]=k=C[m]<<${CS}|${H}),e[m]=S[k>>4&${PM}];` +
+        // two mixers: weight sets at offsets O and K; Z, G = their outputs as probabilities
+        `O=${ms(mx[0][0])}*${K};K=${M0* K}+${ms(mx[1][0])}*${K};` +
+        `for(t=u=m=0;m<${K};m++)t+=w[O+m]*e[m],u+=w[K+m]*e[m];Z=X(t);G=X(u);u=(t+u)/2;` +
+        (apm ? `V=(u<-7.99?-7.99:u>7.99?7.99:u)*2+16;I=V|0;V-=I;I+=(${ap[0]})*33;u=${(2 << P) - 1}*(X(u)+${apm == 1 ? '' : apm + '*'}(A[I]*(1-V)+A[I+1]*V))/${1 + apm}|1;`
+          : `u=${(2 << P) - 1}*X(u)|1;`) +
+        bit +
+        (apm ? `A[I]+=(b-A[I])*(1-V)/${ar};A[I+1]+=(b-A[I+1])*V/${ar};` : '') +
+        `for(t=(b-Z)/${lr},u=(b-G)/${lr},m=0;m<${K};m++)w[O+m]+=e[m]*t,w[K+m]+=e[m]*u;` +
+        `for(m=0;m<${K};m++)j=g[m],k=z[j],i=k&15,i+=i<${mc},k=k>>4&${PM},z[j]=C[m]<<${CS}|k+(((b<<${P})-k<<${SH})/(i+1/${rb})>>${SH})<<4|i` +
       `}` +
-      `o[l++]=c-=${1 << ib}${useQ ? ';q=q?c-q&&q:(c==34|c==39|c==96)&&c' : ''}` +
-      ex.map((x) => ';' + x.u).join('') +
-      (wm ? ';H=(c|32)-97>>>0<26?(H+c)*997|0:0' : '') +
+      `o[l++]=c-=${1 << ib};` +
+      (/\bf\b/.test(us) ? 'f=(c|32)-97>>>0<26;' : '') + (/\bn\b/.test(us) ? 'n=c-48>>>0<10;' : '') + us +
+      (ind.length ? `;y.map(i=>F[i]=c);y=[${ind.map(pc)}].map((k,i)=>Math.imul(k+i*1e6,2654435761)>>>12)` : '') +
     `}`;
 }
 
@@ -90,5 +117,5 @@ export function model(bytes, p, ib) {
 export function decoderSource(p, len, ib) {
   const bit = `for(;x<2**30;)i=D.charCodeAt(r++),x=x*${RADIX}+i-(i>57343?2304:256);` +
     `a=x%T;b=a<u;x=(b?u:T-u)*((x-a)/T)+a-!b*u;`;
-  return `onload=()=>{let o=new Uint8Array(${len});${core(p, len, ib, bit)}onload=document.write(new TextDecoder().decode(o));document.close()}`;
+  return `onload=()=>{${core(p, len, ib, bit).replace(/^let /, `let o=new Uint8Array(${len}),`)}onload=document.write(new TextDecoder().decode(o));document.close()}`;
 }

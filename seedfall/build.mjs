@@ -2,7 +2,7 @@
 //   node build.mjs          -> dev.html (debug hooks, readable) + index.html (release, packed)
 //   node build.mjs --dev    -> dev.html only (fast)
 //   node build.mjs --tune   -> also search packer parameters for the current source and save
-//                              them to tools/pack-params.json (deterministic, ~1-2 min)
+//                              them to tools/pack-params.json (deterministic, ~4-5 min)
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -53,7 +53,7 @@ if (!devOnly) {
   let params = loadParams();
   if (process.argv.includes('--tune')) {
     const b = Buffer.from(html(js, '00,000'));
-    ({ p: params } = tune(b, b.every((c) => c < 128) ? 7 : 8, params, { maxEvals: 500, log: (s) => console.log('tune', s) }));
+    ({ p: params } = tune(b, b.every((c) => c < 128) ? 7 : 8, params, { maxEvals: 250, log: (s) => console.log('tune', s) }));
     fs.writeFileSync(PARAMS_FILE, JSON.stringify(params) + '\n');
   }
   // The title screen shows the size of the file, and the size text is inside the packed data.
