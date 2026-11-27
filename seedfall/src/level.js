@@ -27,7 +27,7 @@ export const THEMES = [
   [[BRICK, CONC, RUST], [PLATE, TILE], CEIL, CONC, PLATE, TRIM, RUST, RUST, LAMP, [1, .62, .3], [.25, .6, 1], [.035, .022, .015], [.05, .042, .04], [1, .5, .2], 'FOUNDRY', [3, 4, 1, 2, 3]],
   [[PANEL, FROST, TECH], [HEX, TILE], CEIL, PANEL, GRATE, TRIM, FROST, PLATE, LAMP, [.6, .85, 1], [1, .5, .2], [.012, .022, .035], [.035, .045, .06], [.4, .7, 1], 'CRYO STACKS', [4, 1, 4, 3, 1]],
   [[STONE, BRICK, ORGANIC], [STONE, GRATE], STONE, STONE, STONE, RUST, ORGANIC, ORGANIC, SLUDGE, [.55, 1, .5], [1, .3, .8], [.012, .028, .014], [.035, .05, .035], [.3, 1, .4], 'OVERGROWTH', [6, 1, 1, 1, 3]],
-  [[GREEBLE, TECH, PANEL], [GRATE, PLATE], GREEBLE, GREEBLE, GRATE, RUST, GREEBLE, CABLE, LAVA, [1, .28, .18], [.2, .85, 1], [.03, .004, .006], [.05, .02, .022], [1, .15, .1], 'THE CORE', [2, 3, 1, 3, 3]],
+  [[GREEBLE, TECH, GREEBLE], [GRATE, PLATE], GREEBLE, GREEBLE, GRATE, TRIM, GREEBLE, CABLE, LAVA, [1, .28, .18], [.2, .85, 1], [.03, .004, .006], [.05, .02, .022], [1, .15, .1], 'THE CORE', [2, 3, 1, 3, 3]],
 ].map(([w, f, c, cw, cf, t, x, p, g, l, l2, fog, amb, sky, name, a]) => ({ w, f, c, cw, cf, t, x, p, g, l, l2, fog, amb, sky, name, a }));
 
 // Dynamic level data

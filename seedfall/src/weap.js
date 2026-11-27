@@ -275,11 +275,11 @@ export function drawWeapons(t, dt) {
     trs(M, M, 0, -pl.sw * .3, 0, -pl.sw * .5);
     PR.weapon(pl.w, M, pl.k, pl.bob, t, { c: pl.ch, sx: pl.sx, sy: pl.sy, m: pl.ms, z: pl.zm });
     // muzzle flash: a core and a star of two bars
-    if (pl.k > .7 && pl.w != 5) {
-      const q = PR.WMUZ[pl.w], g = SC[pl.w == 2 ? 0 : pl.w == 4 ? 4 : 1], s = .05 + rnd() * .05;
+    if (pl.k > .8 && pl.w != 5) {
+      const q = PR.WMUZ[pl.w], g = SC[pl.w == 2 ? 0 : pl.w == 4 ? 4 : 1], s = .03 + rnd() * .03;
       trs(M, M, q[0], q[1], q[2], 0, 0, rnd() * 3);
       scl(M2, M, s, s, s * 2); R.inst(1, M2, g[0], g[1], g[2], 19, 0, .5, 1, 4, 1);
-      for (let i = 0; i < 2; i++) { trs(M2, M, 0, 0, 0, 0, 0, i * 1.57); scl(M2, M2, s * 5, s * .4, s * .4); R.inst(0, M2, g[0], g[1], g[2], 19, 0, .5, 1, 3, 1); }
+      for (let i = 0; i < 2; i++) { trs(M2, M, 0, 0, 0, 0, 0, i * 1.57); scl(M2, M2, s * 3.5, s * .25, s * .25); R.inst(0, M2, g[0], g[1], g[2], 19, 0, .5, 1, 2, 1); }
     }
   }
 }
