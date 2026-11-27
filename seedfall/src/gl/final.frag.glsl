@@ -20,8 +20,9 @@ void main() {
   vec4 a = texture(uH, vU);
   c = c * a.a + a.rgb + texture(uB, vU).rgb * uX.z;
   // exposure: theme value times auto exposure from the average brightness (unit 12), in limits
-  c *= uX.y * clamp(sqrt(.144 / dot(texture(uE, vU).rgb, vec3(.3, .59, .11))), .45, 1.6) * (1. - r2 * 1.15);
-  c = mix(c, uFl.rgb, uFl.a * smoothstep(.06, .5, r2) * 1.6);
+  c *= uX.y * ae(uE) * (1. - r2 * 1.15);
+  // flash (pickups, damage): a light additive glow at the edges, the image stays readable
+  c += uFl.rgb * uFl.a * smoothstep(.06, .5, r2) * .6;
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   c = pow(max(c, 0.), vec3(.4545));
   float l = dot(c, vec3(.3, .59, .11));

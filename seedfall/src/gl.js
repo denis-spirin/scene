@@ -3,7 +3,7 @@ export const cv = document.getElementById('c');
 export const gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 gl.getExtension('EXT_color_buffer_float');
 const an = gl.getExtension('EXT_texture_filter_anisotropic');
-const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DArrayShadow;precision highp usampler2D;\n';
+const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DArrayShadow;precision highp sampler2DShadow;precision highp usampler2D;\n';
 
 // Compiles a program. Returns an object: uniform name -> [location, type], and .p = program.
 export function prog(vs, fs, def = '') {

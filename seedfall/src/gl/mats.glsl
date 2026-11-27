@@ -167,12 +167,14 @@ void M(vec2 u) {
     pnt(vec3(.11, .11, .115) * (.9 + .2 * t.y), wr(d, .006, -.1)); c *= (1. - b * .85) * (.6 + .4 * bv(d, .002)); mt = .4;
     h += bv(d, .006) * .004 - b * .003 + S(.0, -.004, box(q, vec2(.44))) * .001;
     break;
-  case 17: // RUST: 1 m corrugated sheets with rivet rows; teal paint left in the middle, big rust shapes at edges and rivets
+  case 17: // RUST: 1 m corrugated sheets with rivet rows, mostly painted (faded grey-teal); rust at the lower edges, the seams
+    // and the rivets, thin rust drips running down from the top rivet row
     t = til(u, vec2(2), 0.); d = t.x - .001; k = cos(u.x * 100.531);
     l = dm(length(vec2((fract(u.x * 16.) - .5) / 16., min(t.w, 1. - t.w) * .5 - .015)) * 180.);
-    pnt(vec3(.05, .1, .09) * (.9 + .2 * t.y), 0.);
-    a = S(.5, .55, fb(u, 2.) + .25 * (1. - bv(d, .05)) + .15 * (1. - t.w) + l * .4 + (m - .5) * .12 - .1);
-    c = mix(c, vec3(.17, .065, .025) * (.7 + .6 * m) * (.8 + .3 * g), a) * (.6 + .4 * bv(d, .002));
+    pnt(vec3(.07, .09, .085) * (.85 + .3 * t.y), 0.);
+    a = S(.6, .68, fb(u, 2.) + .3 * (1. - bv(d, .04)) + .22 * (1. - t.w) + l * .4 + (m - .5) * .15 - .24);
+    f.x = floor(u.x * 32.); b = S(.3, .05, abs(fract(u.x * 32.) - .5)) * step(.6, h1(vec2(f.x, t.y * 7.))) * S(.15 + .5 * h1(vec2(f.x, 3)), 0., .97 - t.w) * step(t.w, .97);
+    c = mix(c, vec3(.17, .065, .025) * (.7 + .6 * m) * (.8 + .3 * g), max(a, b * .55)) * (.6 + .4 * bv(d, .002));
     h = bv(d, .004) * .003 + k * .003 + l * .0025 + a * (.0006 + m * .001); r = mix(r, .9, a); mt = 0.;
     break;
   case 18: // SCREEN: text columns, a scope trace and a status bar

@@ -122,7 +122,7 @@ export function debugInit(api) {
     // Material test room. swatch(): all materials on one wall (5 x 4 panels of 2 m, material 0 at the bottom left).
     // swatch(m): camera near material m. swatch(m, 1): material m on the floor and on a wall, low camera.
     swatch: (m, room) => {
-      G.st = 0; D.hold = 1;
+      G.st = 0; D.hold = 1; G.ft = 99;
       document.getElementById('o').hidden = true;
       GM.ents.length = GM.picks.length = GM.bars.length = GM.shots.length = 0; FX.clear();
       F.fill(99); C.fill(-99); RR.fill(0); DI.fill(0); FL.fill(0);
@@ -154,6 +154,42 @@ export function debugInit(api) {
         box(16, 0, 14, 19, .4, 17, 3); box(4, 0, 4, 7, 2, 4.5, 2, .7);
       }));
       D.tp(12, 1.6, 21, 0, .15);
+    },
+    // the hall, 4 from the tower, 5 across the whole yard from the east wall. Enemies stand in sun and in shadow.
+    yard: (th = 0, v = 0) => {
+      D.swatch(-1);
+      const T = L.th = THEMES[th], sl = Math.hypot(.35, .8, .5);
+      L.sun = [.35 / sl, .8 / sl, .5 / sl]; L.sx = 57; L.sz = 45;
+      const cells = (x0, z0, x1, z1, f, c, fl) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = z * W + x; F[i] = f; C[i] = c; FL[i] = fl; } };
+      F.fill(99); C.fill(-99); FL.fill(0);
+      cells(32, 20, 82, 70, 0, 60, 64); cells(8, 28, 31, 62, 0, 9, 0);
+      cells(31, 42, 32, 48, 0, 5, 0); cells(31, 32, 32, 36, 2, 4.5, 0); cells(31, 54, 32, 58, 2, 4.5, 0);
+      L.lights = [[14, 36], [14, 54], [24, 45]].map(([x, z], k) => ({ x, y: 8.3, z, r: 13, col: T.l, f: 0, sh: k == 2 }));
+      L.lights.push({ x: 59.4, y: 3, z: 42.5, r: 8, col: T.l2, f: 0 });
+      R.setLevel(custom(() => {
+        box(32, -1, 19, 83, 0, 71, T.f[0]); box(7, -1, 27, 32, 0, 63, T.f[1]);
+        // yard walls; the west wall is the hall wall with a doorway and windows
+        box(31, 0, 19, 83, 7, 20, T.w[0]); box(31, 0, 70, 83, 7, 71, T.w[0]); box(82, 0, 20, 83, 7, 70, T.w[0]);
+        box(31, 0, 20, 32, 7, 28, T.w[0]); box(31, 0, 62, 32, 7, 70, T.w[0]);
+        for (const [z0, z1] of [[28, 32], [36, 42], [48, 54], [58, 62]]) box(31, 0, z0, 32, 9, z1, T.w[1]);
+        for (const z0 of [32, 54]) { box(31, 0, z0, 32, 2, z0 + 4, T.w[1]); box(31, 4.5, z0, 32, 9, z0 + 4, T.w[1]); }
+        box(31, 5, 42, 32, 9, 48, T.w[1]);
+        // hall: walls, ceiling, two columns
+        box(7, 0, 27, 31, 9, 28, T.w[1]); box(7, 0, 62, 31, 9, 63, T.w[1]); box(7, 0, 28, 8, 9, 62, T.w[1]); box(7, 9, 27, 32, 9.6, 63, T.c);
+        box(18, 0, 38, 19, 9, 39, T.x); box(18, 0, 51, 19, 9, 52, T.x);
+        // pillars with caps, tower, bridge on posts from the tower to the hall wall, crates
+        for (let z = 28; z < 64; z += 8) { box(41.4, 0, z - .6, 42.6, 6, z + .6, T.x); box(41.2, 6, z - .8, 42.8, 6.4, z + .8, T.t); }
+        box(60, 0, 40, 65, 15, 45, T.w[2]); box(59.8, 15, 39.8, 65.2, 15.5, 45.2, T.t);
+        box(32, 6.6, 41.6, 60, 7, 43.4, T.t);
+        for (const x of [38, 47, 54]) box(x - .25, 0, 42.25, x + .25, 6.6, 42.75, T.t);
+        box(70, 0, 58, 72, 1.5, 60, 9); box(72.5, 0, 59, 74, 1.2, 60.5, 9); box(50, 0, 62, 53, 2, 63, 9); box(66, 0, 24, 80, 1.2, 32, T.f[1]);
+      }));
+      const cv = [[36, 1.7, 68, .7, .06], [66, 1.7, 28, 2.53, .5], [12, 1.7, 45, 1.571, -.05], [22, 2.5, 50, 1.01, -.3], [62, 16.7, 44, -.9, -.35], [81, 1.7, 45, -1.571, .02]][v];
+      D.tp(...cv);
+      D.fx = (t) => [[1, 50, 56], [3, 56, 30], [5, 70, 48], [7, 45, 41], [2, 36, 45]].forEach(([tp, x, z]) => {
+        trs(M, MD.ID, x, 0, z, 0, t * .2 + x, 0);
+        MD.enemy(tp, M, { t, w: 0, a: 0, h: 0, s: .3, c: EC[tp] });
+      });
     },
     // Model viewer. kind: 'e' enemy, 'w' weapon, 'p' pickup, 'o' other prop. st: state overrides, st.yaw: view angle,
     // st.d: distance, st.anim: 1 = animate with time
