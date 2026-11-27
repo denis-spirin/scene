@@ -1,5 +1,6 @@
 // Profiling helper: times audioInit and each buffer synthesis in Chrome.
 //   node tools/audioprof.mjs [page.html]   (default: a bare page with tools' bundle /tmp/audio_a.js)
+// TT: ms between buffers; entry 0 = reverb, then sound ids from the last down to 0.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const page = process.argv[2] || '/tmp/prof.html';

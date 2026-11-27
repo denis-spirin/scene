@@ -17,7 +17,7 @@ const { sin, cos, abs, min, max, hypot, sqrt, PI, ceil } = Math, rnd = Math.rand
 export const G = {
   seed: 1, floor: 1, st: 0, t: 0, time: 0, ft: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, crit: 0, kill: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0,
   noise: 0, heat: 0, boss: 0, bossName: '', god: 0, obj: '', prompt: '', combo: 1, ck: 0, ct: 0, score: 0, nums: [], rr: 25, up: 0, upn: 0,
-  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1, nums: 1 },
+  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1, nums: 1 },
 };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, alt: 0, d: 0, c: 0, g: 0, m: 0, use: 0 };
 export const pl = {};
@@ -252,6 +252,7 @@ export function update(dt) {
   G.t += dt; G.time += dt; G.ft += dt; G.fr++;
   G.mt -= dt; G.hit -= dt; G.crit -= dt; G.kill -= dt; G.dd -= dt * 1.2; G.pf = max(0, G.pf - dt * 3); G.shake = max(0, G.shake - dt * 3.5);
   if ((G.ct -= dt / 4) < 0) G.combo = 1, G.ck = 0;
+  if ((G.snt -= dt) < 0) G.sn = 0;   // scrap picked up in a row plays a rising scale
   for (const n of G.nums) n.t += dt, n.y += dt * .8;
   G.nums = G.nums.filter((n) => n.t < .9);
   const c = R.cam;
@@ -290,7 +291,7 @@ export function update(dt) {
   if (land > 6) { sfx(15, undefined, 0, 0, min(1, land / 12)); G.shake = max(G.shake, land / 25); pl.dip = min(.25, land / 50); }
   pl.ey = abs(pl.y - pl.ey) > 1.2 || !pl.gnd ? pl.y : pl.ey + (pl.y - pl.ey) * min(1, dt * 16);
   const sp2 = hypot(pl.vx, pl.vz);
-  if (pl.gnd && sp2 > 1 && pl.slt < 0) { const b = pl.bob; pl.bob += sp2 * dt * 1.75; if ((b / PI | 0) != (pl.bob / PI | 0)) sfx(14, undefined, 0, 0, .35, .9 + rnd() * .2); }
+  if (pl.gnd && sp2 > 1 && pl.slt < 0) { const b = pl.bob; pl.bob += sp2 * dt * 1.75; if ((b / PI | 0) != (pl.bob / PI | 0)) sfx(14, undefined, 0, 0, .35, (pl.ft ^= 1) ? .9 : 1.1); }
   pl.pitch = clamp(pl.pitch, -1.5, 1.5);
   pl.hurt = max(0, pl.hurt - dt * 4);
   if (pl.ar < 25 + 25 * pl.regen && pl.regen) pl.ar += dt * 2;
@@ -412,7 +413,7 @@ export function update(dt) {
       if (g > p.y + .5) { p.x -= p.vx * dt; p.z -= p.vz * dt; p.vx *= -.5; p.vz *= -.5; }
       else if (p.y < g + .15) { p.y = g + .15; p.vy = abs(p.vy) * .4; p.vx *= .8; p.vz *= .8; }
       if (d > .8 || abs(p.y - pl.y - .8) > 1.4) return 1;
-      pl.sc += p.v; G.pf = max(G.pf, .25); sfx(29, undefined, 0, 0, .4, .8 + G.combo * .12 + rnd() * .1);
+      pl.sc += p.v; G.pf = max(G.pf, .25); sfx(29, undefined, 0, 0, .5, 2 ** (min(G.sn++, 14) / 12)); G.snt = .6;
       return 0;
     }
     if (d > .9 * pl.mag || abs(p.y - pl.y) > 1.6) return 1;
@@ -460,7 +461,7 @@ export function update(dt) {
   if (exitP) {
     const d = hypot(exitP.x - pl.x, exitP.z - pl.z);
     if (d < 1 && abs(exitP.y - pl.y) < 1) {
-      if (exitOpen()) { G.score += 1000 * G.floor; G.st = G.floor == 12 && !G.endless ? 5 : 2; sfx(G.st > 2 ? 48 : 18); }
+      if (exitOpen()) { G.score += 1000 * G.floor; G.st = G.floor == 12 && !G.endless ? 5 : 2; G.st > 2 ? music(G.seed, 12, 2) : sfx(18); }
       else if (!exitP.w) { exitP.w = 1; say('LOCKED // ' + G.obj); sfx(23); }
     } else if (d > 2) exitP.w = 0;
   }
