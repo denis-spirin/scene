@@ -3,9 +3,11 @@ import { W, N, F, FL, L, fh, ch, canStep, flood, gen, DX, DZ } from './level.js'
 import { buildMesh } from './mesh.js';
 import * as R from './render.js';
 import * as MD from './models.js';
+import * as PR from './props.js';
 import * as FX from './fx.js';
 import { m4, trs, scl, rng, clamp } from './math.js';
 import { sfx, music, intensity, listener } from './audio.js';
+import { ET, spawnEnemy, wake, enemies, drawEnemies } from './ai.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.random;
 
@@ -22,9 +24,6 @@ export const WN = ['PISTOL', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER'];
 // cooldown, damage, pellets, spread, kind (0 hitscan, 1 pulse, 2 rocket), camera kick
 const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 1, .018, 1, .006], [.9, 110, 1, 0, 2, .035]];
 export const AMAX = [0, 40, 240, 24];
-// hp, speed, radius, height, damage, attack range, cooldown
-const ET = [[26, 5, .4, .7, 7, 1.3, .8], [60, 2.6, .4, 1.8, 8, 16, 1.6], [26, 4, .35, .7, 4, 13, 2.3], [220, 2.3, .45, 2.2, 22, 1.9, 1.3], [1500, 2, 1.3, 3.5, 12, 60, 2.4]];
-const ECOL = [[1, .5, .14], [.25, .5, 1], [1, .82, .15], [.9, .14, .1], [.5, .5, .6]];
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
 export const UP = [
@@ -67,17 +66,8 @@ export function loadFloor() {
   say(L.boss ? 'FLOOR ' + G.floor + ' // DESTROY THE OVERSEER' : 'FLOOR ' + G.floor + ' // FIND THE KEY');
 }
 
-function spawnEnemy(tp, x, y, z, st = 0) {
-  const c = ECOL[tp].map((v) => v * (.8 + rnd() * .3));
-  const e = { tp, x, y: y + (tp == 2 ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: ET[tp][0] * (tp == 4 ? .5 + G.floor / 10 : 1 + (G.floor - 1) * .12), st, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c, vy: 0, gnd: 1, los: 0, lt: rnd() * .2, bc: 0, cht: 0, cx: 0, cz: 0, ph: 0, sp: .75, t: 0 };
-  e.mh = e.hp;
-  if (tp == 4) G.boss = e;
-  ents.push(e);
-  return e;
-}
-
 // ---------- collision
-function blk(x, y, z, r, h) {
+export function blk(x, y, z, r, h) {
   const n = r > .5 ? Math.ceil(r * 2) + 1 : 2;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const px = x - r + i * 2 * r / (n - 1), pz = z - r + j * 2 * r / (n - 1);
@@ -85,15 +75,15 @@ function blk(x, y, z, r, h) {
   }
   return 0;
 }
-function move(o, dx, dz, r, h) {
+export function move(o, dx, dz, r, h) {
   let b = 0;
   if (blk(o.x + dx, o.y, o.z, r, h)) b = 1; else o.x += dx;
   if (blk(o.x, o.y, o.z + dz, r, h)) b |= 2; else o.z += dz;
   return b;
 }
-const ground = (x, z, r) => max(fh(x - r, z - r), fh(x + r, z - r), fh(x - r, z + r), fh(x + r, z + r), fh(x, z));
+export const ground = (x, z, r) => max(fh(x - r, z - r), fh(x + r, z - r), fh(x - r, z + r), fh(x + r, z + r), fh(x, z));
 // gravity + ground contact. Returns the landing speed when the entity lands.
-function vert(o, dt, r, h) {
+export function vert(o, dt, r, h) {
   const g = ground(o.x, o.z, r), was = o.gnd;
   let land = 0;
   o.vy -= 21 * dt; o.y += o.vy * dt;
@@ -114,7 +104,7 @@ function cyl(ox, oy, oz, dx, dy, dz, cx, cy, cz, r, h) {
   return t1 >= t0 && t1 > 0 ? max(t0, 0) : 1e9;
 }
 // Ray against the world and (optionally) the enemies and barrels. Result in H: t, w (hit world), e, b, normal.
-function ray(ox, oy, oz, dx, dy, dz, mx, noEnt) {
+export function ray(ox, oy, oz, dx, dy, dz, mx, noEnt) {
   let t = 0, x, y, z;
   const sol = (q) => { x = ox + dx * q; y = oy + dy * q; z = oz + dz * q; return fh(x, z) > y || ch(x, z) < y; };
   for (; t < mx; t += .15) if (sol(t)) break;
@@ -138,20 +128,12 @@ function ray(ox, oy, oz, dx, dy, dz, mx, noEnt) {
 }
 
 // ---------- damage
-function damage(d, x, z) {
+export function damage(d, x, z) {
   if (G.god || G.st != 1) return;
   const a = min(pl.ar, d * .6); pl.ar -= a; pl.hp -= d - a;
   pl.hurt = max(pl.hurt, min(1, .3 + d / 25)); G.shake = max(G.shake, min(.6, d / 20)); sfx(9);
   if (x != null) { G.dx = x; G.dz = z; G.dd = 1; }
   if (pl.hp <= 0) { pl.hp = 0; G.st = 3; sfx(22); }
-}
-function wake(e, quiet) {
-  if (e.st) return;
-  e.st = 1; e.cd = .3 + rnd() * .7;
-  if (!quiet) {
-    sfx(e.tp == 4 ? 21 : 7, e.x, e.y, e.z, .7, [1.4, 1, 1.6, .6, .5][e.tp]);
-    for (const o of ents) if (!o.st && hypot(o.x - e.x, o.z - e.z) < 8) wake(o, 1);
-  }
 }
 function hurt(e, d, x, y, z) {
   if (e.hp <= 0) return;
@@ -194,7 +176,7 @@ function fire() {
   pl.cd = cd / pl.rate; pl.k = 1; G.noise = 1; sfx(w); pl.pitch += kick; G.shake = max(G.shake, kick * 5);
   const cy = cos(pl.yaw), sy = sin(pl.yaw), cp = cos(pl.pitch), sp = sin(pl.pitch);
   const fx = cp * sy, fy = sp, fz = -cp * cy, ux = -sy * sp, uy = cp, uz = cy * sp, c = R.cam;
-  const q = MD.WMUZ[w], qx = q[0] * 1.32, qy = q[1] * 1.32;
+  const q = PR.WMUZ[w], qx = q[0] * 1.32, qy = q[1] * 1.32;
   const mx = c.x + cy * qx + ux * qy - fx * q[2], my = c.y + uy * qy - fy * q[2], mz = c.z + sy * qx + uz * qy - fz * q[2];
   const col = SC[kind ? kind - 1 : 1];
   FX.flash(mx, my, mz, kind == 1 ? 5 : 9, col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, .07);
@@ -214,21 +196,6 @@ function fire() {
       shots.push({ x: mx, y: my, z: mz, vx: tx / tl * v, vy: ty / tl * v, vz: tz / tl * v, k: kind - 1, o: 0, d: dmg * pl.dmg, l: 3 });
     }
   }
-}
-// enemy projectile from its muzzle towards the player (lead: part of the player velocity)
-function bolt(e, v, k, d, ang = 0, flat = 0) {
-  const q = MD.MUZ[e.tp], cy = cos(e.yaw), sy = sin(e.yaw);
-  const x = e.x + cy * q[0] - sy * q[2], z = e.z + sy * q[0] + cy * q[2];
-  let y = e.y + q[1] + (e.tp == 2 ? .35 : 0);
-  let tx = pl.x - x, ty = pl.y + 1.1 - y, tz = pl.z - z;
-  const tt = hypot(tx, ty, tz) / v * .7;
-  tx += pl.vx * tt; tz += pl.vz * tt;
-  if (flat) { tx = sin(ang); tz = -cos(ang); ty = 0; y = e.y + 1.1; }
-  else if (ang) { const c = cos(ang), s = sin(ang), t = tx * c - tz * s; tz = tx * s + tz * c; tx = t; }
-  const tl = hypot(tx, ty, tz) || 1;
-  shots.push({ x, y, z, vx: tx / tl * v, vy: ty / tl * v, vz: tz / tl * v, k, o: 1, d, l: 5 });
-  FX.flash(x, y, z, 4, 2.5, .8, .2, .08);
-  e.a = 1;
 }
 
 // ---------- update
@@ -290,79 +257,7 @@ export function update(dt) {
   }
 
   // --- enemies
-  let heat = 0;
-  const pcy = pl.y + 1.1;
-  for (let i = 0; i < ents.length; i++) {
-    const e = ents[i], T = ET[e.tp], r = T[2], h = T[3];
-    if (e.hp <= 0) continue;
-    e.t = G.t; e.h = max(0, e.h - dt * 5); e.a = max(0, e.a - dt * 2.5); e.cd -= dt;
-    const dx = pl.x - e.x, dz = pl.z - e.z, d = hypot(dx, dz) || .01, ey = e.y + h * .8;
-    if ((e.lt -= dt) < 0) { e.lt = .12 + rnd() * .06; const dd = hypot(dx, pcy - ey, dz); e.los = dd < 45 && !ray(e.x, ey, e.z, dx / dd, (pcy - ey) / dd, dz / dd, dd, 1).w; }
-    const ci = (e.z | 0) * W + (e.x | 0);
-    if (!e.st) {
-      if (e.los && d < 22 || G.noise && PD[ci] >= 0 && PD[ci] < 26) wake(e);
-      if (e.tp != 2) vert(e, dt, r, h);
-      continue;
-    }
-    heat++;
-    // desired direction
-    let mx = dx / d, mz = dz / d, sp = T[1], face = 1;
-    if (!(e.los && d < 14 || e.tp == 4 || PD[ci] < 0)) {
-      let best = PD[ci], bj = -1;
-      for (let q = 0; q < 4; q++) if (canStep(ci, q)) { const j = ci + DX[q] + DZ[q] * W; if (PD[j] >= 0 && PD[j] < best) { best = PD[j]; bj = j; } }
-      if (bj >= 0) { const tx = bj % W + .5 - e.x, tz = (bj / W | 0) + .5 - e.z, tl = hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; face = 0; }
-    }
-    const side = e.s < .5 ? 1 : -1, touch = d < r + .3 + .4 && pl.y < e.y + h && pl.y + 1.75 > e.y;
-    if (e.tp == 0) {
-      const wv = sin(G.t * 3 + e.s * 9) * .5; mx += -mz * wv; mz += mx * wv;
-      if (d < T[5] && abs(pl.y - e.y) < 1.3 && e.cd <= 0) { damage(T[4], e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z); }
-      if (d < .9) sp = 0;
-    } else if (e.tp == 1) {
-      if (e.los && d < T[5]) {
-        if (d < 5) { mx = -mx; mz = -mz; } else if (d < 10) { const t = mx; mx = -mz * side; mz = t * side; sp *= .5; } else sp *= .7;
-        if (e.cd <= 0) { bolt(e, 14, 2, T[4]); e.cd = T[6] * (.8 + rnd() * .5); sfx(16, e.x, e.y, e.z, .7); }
-      }
-    } else if (e.tp == 2) {
-      if (e.los) { const tg = d > 8 ? 1 : d < 5 ? -1 : 0, t = mx; mx = mx * tg - mz * side * .7; mz = mz * tg + t * side * .7; }
-      const ty = min(ground(e.x, e.z, r) + 1.3 + sin(G.t * 2 + e.s * 9) * .3, ch(e.x, e.z) - 1);
-      e.y += ((e.los && d < 12 ? max(ty, pl.y + .8 - (d > 6 ? 0 : .5)) : ty) - e.y) * min(1, dt * 2.5);
-      e.y = min(e.y, ch(e.x, e.z) - .9);
-      if (e.los && d < T[5] && e.cd <= 0) { bolt(e, 17, 2, T[4]); e.cd = ++e.bc % 3 ? .15 : T[6]; sfx(16, e.x, e.y, e.z, .5, 1.5); }
-    } else if (e.tp == 3) {
-      if (e.cht > 0) {
-        e.cht -= dt; mx = e.cx; mz = e.cz; sp *= 3.8; face = 0;
-        if (d < r + .5) { damage(T[4], e.x, e.z); pl.vx += e.cx * 11; pl.vz += e.cz * 11; pl.vy = 4; pl.gnd = 0; e.cht = 0; e.cd = 1.4; sfx(17, e.x, e.y, e.z, 1, .6); }
-      } else if (e.los && d > 3.5 && d < 13 && e.cd <= 0) { e.cht = 1.1; e.cx = mx; e.cz = mz; e.a = 1; sfx(7, e.x, e.y, e.z, 1, .45); }
-      else if (d < T[5] && e.cd <= 0) { damage(T[4] * .7, e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z, 1, .6); }
-      if (d < 1.2 && e.cht <= 0) sp = 0;
-    } else {
-      if (d < 7) sp = 0;
-      if (e.cd <= 0) {
-        e.ph = (e.ph + 1) % 3; e.cd = T[6] * (e.hp < e.mh / 2 ? .65 : 1);
-        if (e.ph < 2) { for (let q = 0; q < 14; q++) bolt(e, 9, 2, T[4], q / 14 * 6.283 + e.ph * .22 + G.t, 1); sfx(16, e.x, e.y, e.z, 1, .6); }
-        else { for (let q = -1; q < 2; q++) bolt(e, 15, 3, 30, q * .2); sfx(3, e.x, e.y, e.z); }
-      }
-      if (e.hp < e.mh * e.sp) { e.sp -= .25; sfx(21, e.x, e.y, e.z); for (let q = 0; q < 6; q++) { const sx = e.x + cos(q * 1.05) * 2.6, sz = e.z + sin(q * 1.05) * 2.6; if (!blk(sx, e.y, sz, .4, .7)) spawnEnemy(G.floor > 5 ? 2 : 0, sx, e.y, sz, 1); } }
-    }
-    const ml = hypot(mx, mz) || 1, bl = move(e, mx / ml * sp * dt, mz / ml * sp * dt, r, h);
-    if (bl && e.cht > 0) { e.cht = 0; e.cd = 1; G.shake = max(G.shake, .3); FX.burst(8, e.x + e.cx * r, e.y + 1, e.z + e.cz * r, 4, .5, .05, 3, 2, 1, 0, 10); }
-    if (sp) e.w += sp * dt * (e.tp ? 2.4 : 5);
-    if (e.tp != 2) vert(e, dt, r, h);
-    // turn
-    const ty = face ? atan2(dx, -dz) : atan2(mx, -mz);
-    let da = (ty - e.yaw) % 6.2832; if (da > PI) da -= 6.2832; if (da < -PI) da += 6.2832;
-    e.yaw += da * min(1, dt * (e.tp == 4 ? 3 : 9));
-    // keep apart
-    if (touch && e.cht <= 0) { const p = (r + .7 - d); if (!blk(e.x - dx / d * p, e.y, e.z - dz / d * p, r, h)) { e.x -= dx / d * p; e.z -= dz / d * p; } }
-    for (let j = i + 1; j < ents.length; j++) {
-      const o = ents[j], ox = o.x - e.x, oz = o.z - e.z, od = hypot(ox, oz) || .01, p = (r + ET[o.tp][2] - od) / 2;
-      if (p > 0 && abs(o.y - e.y) < 1.5) {
-        const px = ox / od * p, pz = oz / od * p;
-        if (!blk(e.x - px, e.y, e.z - pz, r, h)) { e.x -= px; e.z -= pz; }
-        if (o.st && !blk(o.x + px, o.y, o.z + pz, ET[o.tp][2], ET[o.tp][3])) { o.x += px; o.z += pz; }
-      }
-    }
-  }
+  const heat = enemies(dt);
   ents = ents.filter((e) => e.hp > 0);
   G.heat += (min(1, heat / 4) - G.heat) * min(1, dt * .8);
   intensity(G.heat);
@@ -445,23 +340,17 @@ export function draw(t, dt) {
     for (const l of L.lights) if (l.cor && (l.x * 7 | 0) % 3 == 0 && rnd() < dt * 12 && hypot(l.x - c.x, l.z - c.z) < 22) FX.spawn(l.x + .7, l.y, l.z + .7, rnd() * .6 - .3, -1.6 - rnd(), rnd() * .6 - .3, 1.3, .1 + rnd() * .1, .05, .05, .05, .22, -.6);
     for (const l of L.lights) if (l.f && rnd() < dt * .4 && hypot(l.x - c.x, l.z - c.z) < 25) { FX.burst(7, l.x, l.y + .3, l.z, 3, 1.1, .035, 5, 3, 1, 0, 9); sfx(5, l.x, l.y, l.z, .5, 1.6); }
   }
-  for (const d of L.doors) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); MD.prop('door', M, t); }
-  for (const e of ents) {
-    const dx = e.x - c.x, dz = e.z - c.z;
-    if (dx * dx + dz * dz > 4900 || dx * fx + dz * fz < -3) continue;
-    trs(M, MD.ID, e.x, e.y + (e.tp == 2 ? .35 : 0), e.z, 0, -e.yaw, 0);
-    MD.enemy(e.tp, M, e);
-    R.part(e.x, ground(e.x, e.z, .1), e.z, ET[e.tp][2] * 1.5, 0, 0, 0, .6, 0, 1, 0, 1);
-  }
+  for (const d of L.doors) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); PR.prop('door', M, t); }
+  drawEnemies(t);
   for (const p of picks) {
-    trs(M, MD.ID, p.x, p.y, p.z); MD.pickup(p.t, M, t + p.x);
+    trs(M, MD.ID, p.x, p.y, p.z); PR.pickup(p.t, M, t + p.x);
     const k = p.t == 'hp' ? [.1, .8, .2] : p.t == 'key' ? [1, .7, .1] : p.t == 'ar' ? [.2, .4, 1] : [.6, .5, .4];
     R.light(p.x, p.y + .6, p.z, 2.6, k[0], k[1], k[2]);
   }
-  for (const b of bars) { trs(M, MD.ID, b.x, b.y, b.z); MD.prop('bar', M, t); }
+  for (const b of bars) { trs(M, MD.ID, b.x, b.y, b.z); PR.prop('bar', M, t); }
   if (exitP) {
     const on = L.boss ? !G.boss : pl.key;
-    trs(M, MD.ID, exitP.x, exitP.y, exitP.z); MD.prop('exit', M, t, { on });
+    trs(M, MD.ID, exitP.x, exitP.y, exitP.z); PR.prop('exit', M, t, { on });
     // beacon: a light that turns around the pad
     R.light(exitP.x + cos(t * 3) * 1.6, exitP.y + 1.4, exitP.z + sin(t * 3) * 1.6, 6.5, on ? .2 : 1.6, on ? 1.8 : .2, on ? .6 : .1);
   }
@@ -475,9 +364,9 @@ export function draw(t, dt) {
   if (G.st == 1 || G.st == 4) {
     trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);
     trs(M, M, 0, -pl.sw * .3, 0, -pl.sw * .5);
-    MD.weapon(pl.w, M, pl.k, pl.bob, t);
+    PR.weapon(pl.w, M, pl.k, pl.bob, t);
     if (pl.k > .7) {
-      const q = MD.WMUZ[pl.w], k = SC[WP[pl.w][4] ? WP[pl.w][4] - 1 : 1], s = .05 + rnd() * .05;
+      const q = PR.WMUZ[pl.w], k = SC[WP[pl.w][4] ? WP[pl.w][4] - 1 : 1], s = .05 + rnd() * .05;
       scl(M2, trs(M2, M, q[0], q[1], q[2]), s, s, s * 2);
       R.inst(1, M2, k[0], k[1], k[2], 19, 0, .5, 1, 4, 1);
     }

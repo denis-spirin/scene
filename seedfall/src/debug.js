@@ -6,6 +6,7 @@ import { L, F, C, RR, DI, FL, W, N, NMAT, THEMES, flood, canStep, DX, DZ } from 
 import * as LV from './level.js';
 import { custom, box } from './mesh.js';
 import * as MD from './models.js';
+import * as PR from './props.js';
 import { m4, trs } from './math.js';
 
 export function debugInit(api) {
@@ -13,7 +14,7 @@ export function debugInit(api) {
   let fr = 0, view = 0, bot = 0, bt = 0;
   const M = m4(), BD = new Int16Array(N);
   const D = window.D = {
-    ready: 1, R, L, G, GM, MD, LV, pl, api, hold: 0,
+    ready: 1, R, L, G, GM, MD, PR, LV, pl, api, hold: 0,
     cam: R.cam,
     // waits for n rendered frames
     frames: (n) => new Promise((ok) => { const e = fr + n; const w = () => fr >= e ? ok() : setTimeout(w, 30); w(); }),
@@ -106,11 +107,11 @@ export function debugInit(api) {
         MD.enemy(view.type, M, Object.assign({ t, w: s.anim ? t * 6 : 0, a: s.anim ? Math.max(0, 1 - t % 1.5) : 0, h: 0, s: .3, c: [.75, .8, .85] }, s));
       } else if (view.kind == 'w') {
         trs(M, MD.ID, c.x, c.y, c.z, c.pitch, -c.yaw, 0);
-        MD.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), t);
+        PR.weapon(view.type, M, s.k ?? (s.anim ? Math.max(0, 1 - t % 1 * 4) : 0), s.b ?? (s.anim ? t * 8 : 0), t);
       } else if (view.kind == 'p' || view.kind == 'o') {
         c.y = 1; c.pitch = -.2;
         trs(M, MD.ID, c.x, 0, c.z - (s.d || 1.8), 0, s.yaw ?? .5, 0);
-        if (view.kind == 'p') MD.pickup(view.type, M, s.anim ? t : s.t || 0); else MD.prop(view.type, M, s.anim ? t : s.t || 0, s);
+        if (view.kind == 'p') PR.pickup(view.type, M, s.anim ? t : s.t || 0); else PR.prop(view.type, M, s.anim ? t : s.t || 0, s);
       }
     },
   };
