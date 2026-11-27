@@ -55,7 +55,7 @@ export function loadFloor() {
   for (const k in rooms) delete rooms[k];
   for (const r of L.rooms) rooms[r.i] = r;
   for (const s of L.sp) {
-    const o = { t: s.t, n: s.n, x: s.x, y: s.y, z: s.z, o: 0 };
+    const o = { t: s.t, n: s.n, x: s.x, y: s.y, z: s.z, o: 0, yaw: s.yaw };
     o.tg = s.tg;
     if (s.t == 'e') { if (s.tele) amb.push(s); else { const e = spawnEnemy(s.n, s.x, s.y, s.z, 0, s.el); if (s.tg) e.dm = 1, e.tg = s.tg; } }
     else if (s.t == 'bar') bars.push({ x: s.x, y: s.y, z: s.z, hp: 15, f: 0 });
@@ -529,7 +529,11 @@ export function draw(t, dt) {
     if (k) R.light(p.x, p.y + .6, p.z, 2.6, k[0], k[1], k[2]);
   }
   for (const b of bars) { trs(M, MD.ID, b.x, b.y, b.z); PR.prop('bar', M, t); }
-  for (const o of objs) { trs(M, MD.ID, o.x, o.y, o.z); PR.prop(o.t, M, t, o); if (o.t == 'shop' && !o.o) R.light(o.x, o.y + 1.3, o.z, 3, .3, .8, 1); }
+  for (const o of objs) {
+    trs(M, MD.ID, o.x, o.y, o.z, 0, o.yaw || 0); PR.prop(o.t, M, t, o);
+    if (o.t == 'shop' && !o.o) R.light(o.x, o.y + 1.3, o.z, 3, .3, .8, 1);
+    if (o.t == 'sw') R.light(o.x, o.y + 1.1, o.z, 2.5, o.o ? .2 : 1, o.o ? 1 : .15, .05);
+  }
   for (const p of L.pads) { trs(M, MD.ID, p.x, p.y, p.z, 0, Math.atan2(p.vx, p.vz)); PR.prop('pad', M, t); R.light(p.x, p.y + .4, p.z, 3, .2, .7, 1.2); }
   for (const p of L.tps || []) { trs(M, MD.ID, p.x, p.y, p.z); PR.prop('tp', M, t); R.light(p.x, p.y + .8, p.z, 4, .3, .9, 1.4); }
   for (const h of L.haz) {

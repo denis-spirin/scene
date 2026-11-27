@@ -2,10 +2,10 @@
 import { P, J, B, setup, ID, O, D, K, W, C, R, G, Y, U } from './models.js';
 import { m4, trs } from './math.js';
 
-const { sin, abs, max, PI } = Math, H = PI / 2, RU = PI / 32;
+const { sin, cos, abs, max, PI } = Math, H = PI / 2, RU = PI / 32;
 const MG = [1, .2, .85], WH = [.75, .88, 1], A = [W, 12, 0];
 // palette of the packed parts: [colour (0 = tint), material, glow]. Slot 3 (A) is set by V() before the parts that use it.
-const PA = [[0], [[.45, .47, .5], 13], [[.12, .12, .13], 13], A, [W, 7], [[.3, .26, .19], 0], [[.3, .32, .25], 12], [O, 19, 3], [C, 19, 2.5], [W, 13], [[.12, .13, .12], 0]];
+const PA = [[0], [[.45, .47, .5], 13], [[.12, .12, .13], 13], A, [W, 7], [[.3, .26, .19], 0], [[.3, .32, .25], 12], [O, 19, 3], [WH, 19, 1.5], [W, 13], [[.12, .13, .12], 0]];
 const V = (c, g = 0, m = 19) => { A[0] = c; A[1] = m; A[2] = g; };
 // Packed static parts, like Q in models.js but 9 characters for each part (no z rotation) and this palette.
 // Encoder: node tools/propgen.mjs. Row: pr palette mirror x y z rx ry sx sy sz.
@@ -68,7 +68,7 @@ function gun(y, g, k, t, c) {
 0 8 0  -4 11 -4  0 0  1 1 8
 */'(S^JSS/.H8SZ?SS.*68SXHSS*)08SZDSS*,)qSZHVS)+)8SSUPS.<1DVSUPS)8/qSIXPS/*3(S]ZSS.*+sSd5dS,2,iO_OSS))0', .005);
     // the slide moves with the recoil; its charge line and the sights brighten while the alt fire charges
-    V(O, 1 + c * 6);
+    V(c ? O : WH, .8 + c * 6);
     q(J(g, 0, 0, k * .04), /*@slide
 0 1 0  0 16 -10  0 0  8 7 34
 0 1 0  0 16 -30  0 0  9 8 6
@@ -219,7 +219,7 @@ function gun(y, g, k, t, c) {
 
 // 17 values for each weapon: placement in the camera frame (x, y, z, yaw), recoil kick back and pitch, muzzle y and z in the gun frame,
 // body paint (palette 0), accent colour (palette 3), left hand y, z and tilt on the frame that gun() returns
-const WP = [...'<6ND,60;789yK0(((;:Z<0F0[<;6o0--CF;9X<,4/O`cg2U`-7F@;X:2A/H:<4oU0);<:9Z82</j467<Z<,5F;9X<+0/M45:oN7-3F'].map((c, i) => (c.charCodeAt() - 40 - (c > '\\')) * (49286 >> i % 17 & 1 ? -.01 : .01));
+const WP = [...'<6ND,60;789yK0(((;:Z<0F0[<;6o0--CF;9X<,4/O78:2U`-7F@<e:,4-@:<4oU0)6<:9Z82</j467<Z<,5F;9X<+0/M45:oN7-3F'].map((c, i) => (c.charCodeAt() - 40 - (c > '\\')) * (49286 >> i % 17 & 1 ? -.01 : .01));
 const T1 = m4();
 // muzzle in the camera frame for a gun pose
 const muz = (p, x = p[0], y = p[1], z = p[2], a = 0, b = p[3], c = 0) => { trs(T1, ID, x, y, z, a, b, c); trs(T1, T1, 0, p[6], p[7]); return [T1[12], T1[13], T1[14]]; };
@@ -234,19 +234,23 @@ export function weapon(type, M, k, b, t, { c = 0, sx = 0, sy = 0, m = 0, z = 0 }
     w = p[2] + r * p[4], a = r * p[5] + sin(t * 1.7 - .6) * .01 - sy - s * .3, u = p[3] * (1 - z) + sx, v = sin(b) * .03 + s * .2;
   WMUZ[type] = muz(p, x, y, w, a, u, v);
   const g = J(M, x, y, w, a, u, v);
-  // the launcher is drawn at .8 scale (WP holds its scaled muzzle and hand offsets); the hands stay at full size
-  setup(1, p.slice(8, 11), type == 3 ? .8 : 1);
+  // the launcher is drawn at .6 scale (WP holds its scaled muzzle and hand offsets); the hands stay at full size
+  setup(1, p.slice(8, 11), type == 3 ? .6 : 1);
   const f = gun(type, g, r, t, c);
   setup(1);
   hand(J(g, 0, 0, 0, -.295), 1);
   // melee: the left fist with a short blade swings in from the left and back; else the left hand holds the fore-grip
   if (m) {
-    const h = J(M, -.3 + s * .26, -.24 + s * .14, -.36 - s * .08, .4 - s * .6, s * .5, .6 - s * 1.4);
+    // the left fist comes up from the lower left with a combat blade and stabs forward towards the crosshair
+    const h = J(M, -.34 + s * .24, -.36 + s * .2, -.36 - s * .1, -.1 + s * .6, 1.2, .2 - s * 1.1);
     hand(h, -1);
-    q(h, /*@blade
-0 9 0  1 20 -2  0 0  1 26 5
-0 8 0  1 20 -5  0 0  1 24 1
-*/'qThQSS)B-iThNSS)@)', .005, -1);
+    q(J(h, 0, .1, 0), /*@blade
+0 2 0  0 -10 0  0 0  9 3 14
+0 2 0  0 -30 0  0 0  6 4 6
+0 9 0  0 11 -1  0 0  2 38 10
+0 8 0  0 11 -6  0 0  1 36 2
+0 9 0  0 30 -1  8 0  2 7 7
+*/'8SISSS1+68S5SSS.,.qS_RSS*N2iS_MSS)L*qSrR[S*//', .005, -1);
   } else if (f) hand(J(f, 0, p[14], p[15], p[16]), -1);
   setup();
 }
@@ -283,10 +287,10 @@ function item(y, h, t, n, c, g = 1.6) {
 0 3 0  0 8 0  0 0  37 2 9
 */'.WUSSS0:0.aUSSS0:0wWKSSS1,1waKSSS1,18SPSSSL-2@S[SSSM*1');
     else if (n == 2) q(h, /*@cells
-2 8 1  7 0 0  0 0  11 26 11
+2 3 1  7 0 0  0 0  11 26 11
 2 1 1  7 14 0  0 0  13 4 13
 2 1 1  7 -14 0  0 0  13 4 13
-*/'oZSSSS3B36ZbSSS5,56ZESSS5,5');
+*/'FZSSSS3B36ZbSSS5,56ZESSS5,5');
     else if (n == 3) q(h, /*@rockets
 2 9 1  7 -4 0  0 0  9 26 9
 3 7 1  7 13 0  0 0  9 10 9
@@ -303,13 +307,17 @@ function item(y, h, t, n, c, g = 1.6) {
     setup(0, WP.slice(n * 17 + 8, n * 17 + 11), 1.7);
     gun(n, J(h, 0, -.05, -(WP[n * 17 + 7] / 2 + .05)), 0, t, 0);
   } else if (y == 'key') {
-    // amber crystal through a key card, a ring of lights and a beam to the ceiling
-    q(h, /*@key
+    // amber crystal (n 0) or the key symbol twice, crossed (n 1 pyramid of triangles, 2 octahedron of diamonds, 3 sphere of rings),
+    // through a key card, a ring of lights and a beam to the ceiling
+    if (n) for (let i = 0; i < 2; i++) sym(J(h, 0, .02, 0, 0, i * H), n, .2, .04, .04, c, 1.5);
+    else q(h, /*@key
 3 3 0  0 14 0  0 0  24 28 24
 3 3 0  0 -14 0  32 0  24 28 24
+*/'CSbSSS@D@CSEStS@D@');
+    q(h, /*@card
 0 2 0  0 0 0  0 0  34 20 2
 0 3 0  0 6 0  0 0  30 3 3
-*/'CSbSSS@D@CSEStS@D@8SSSSSJ<*@SYSSSF++');
+*/'8SSSSSJ<*@SYSSSF++');
     q(J(h, 0, 0, 0, .3, -t * 3), /*@kring
 1 3 1  32 0 0  0 0  4 4 4
 1 3 0  0 0 32  0 0  4 4 4
@@ -354,14 +362,23 @@ function gren(h, t, z = 1) {
 */')SSSSS696JSSSSS7,7:S]SSS-,-qVZSWd+1*AS`SSS***');
 }
 
-const AC = [R, C, O, G], PCOL = { hp: G, ar: U, key: Y, cell: Y, gr: [.6, .8, .2], up: MG };
+const AC = [R, C, O, G], PCOL = { hp: G, ar: U, cell: Y, gr: [.6, .8, .2], up: MG };
+// key colours: 0 amber (old single key), 1 red, 2 blue, 3 yellow
+export const KC = [Y, R, [.1, .3, 1], [1, .85, .1]];
+
+// Key symbol n (1 triangle, 2 diamond, 3 ring) as glowing bars in the xy plane of frame f, centred at its origin:
+// radius r, bar width w, depth d, colour c, glow g
+function sym(f, n, r, w, d, c, g) {
+  const m = [3, 4, 12][n - 1], a = r * cos(PI / m), l = 2 * r * sin(PI / m) + w * .6;
+  for (let i = 0; i < m; i++) P(0, J(f, 0, 0, 0, 0, 0, (i + (m == 4) / 2) * 2 * PI / m), 0, -a, 0, 0, 0, 0, l, w, d, c, 19, g);
+}
 
 // Pickup. type: 'hp' (n 1 = small shard),'ar','a' (n 1..4 ammo type),'w' (n 1..5 weapon),'key','cell','gr','up','sc' (scrap).
 // M: frame at the floor. t: time. The item hovers over a projector base and turns.
 export function pickup(type, M, t, n) {
   setup();
   if (type == 'sc') return P(0, M, 0, .2 + sin(t * 3) * .03, 0, .5, t * 4, .6, .03, .13, .02, O, 19, 4);
-  const c = type == 'a' ? AC[n - 1] : type == 'w' ? AC[[0, 0, 1, 2, 3, 1][n]] : PCOL[type] || Y, sm = type == 'hp' && n == 1;
+  const c = type == 'a' ? AC[n - 1] : type == 'w' ? AC[[0, 0, 1, 2, 3, 1][n]] : type == 'key' ? KC[n | 0] : PCOL[type] || Y, sm = type == 'hp' && n == 1;
   if (!sm) {
     // shared projector base: dark disc, glowing ring, four emitter prongs
     V(c, 3 + sin(t * 4));
@@ -400,20 +417,45 @@ export function prop(kind, M, t, o = {}) {
 */'BSfSSS?K?2S[SSSA)A2SpSSSA)AJSgSSS@-@2SxSSS<)<:XySSS***e`gSSS)5,', .03);
     B(1, M, -.12, 1.12, .05, .08, .08, .08, O, 19, 2 + sin(t * 6) * 1.5);
   } else if (kind == 'door') {
-    const k = o.lk || 0;
-    V(W, 0, k > 1 ? 20 : 10);
+    // o.lk: 0 normal, 1 arena lock, 2 secret wall, 3 sealed wall panel, 4..6 key door for key 1..3
+    const k = o.lk || 0, n = k - 3, c = KC[n];
+    V(k == 3 ? [.42, .43, .45] : W, 0, k == 2 ? 20 : k == 3 ? 6 : 10);
     q(M, /*@slab
 0 3 0  0 40 0  0 0  67 80 7
 */'@S|SSSly/', .03);
-    V(k ? R : O, 3);
-    if (k == 1) q(M, /*@lock
+    if (k == 3) q(J(M, 0, 1.2, 0), /*@sealed
+0 10 0  0 0 0  0 0  1 80 8
+0 2 1  10 -33 0  0 0  9 2 8
+0 2 1  10 -31 0  0 0  9 1 8
+0 9 0  0 39 0  0 0  67 2 9
+0 9 0  0 -39 0  0 0  67 2 9
+*/'ySSSSS)y0<^2SSS1*0<^4SSS1)0qS{SSSl*1qS,SSSl*1', .03);
+    else if (n > 0) {
+      // key colour strips at the edges, two locking bars that slide into the frame as the door opens, the key symbol on a dark plate
+      V(c, 2.5);
+      q(J(M, 0, 1.2, 0), /*@kdoor
+0 3 1  31 0 0  0 0  2 74 9
+0 3 0  0 39 0  0 0  64 2 9
+2 2 0  0 0 0  16 0  36 9 36
+*/'DsSSSS*s1@S{SSSi*1:SSSdSL1L', .03);
+      const e = max(0, 1 - u * 4);
+      for (let i = 0; i < 4; i++) {
+        const x = (i & 1 ? 1 : -1) * (1 - e / 2), y = i & 2 ? 1.95 : .45;
+        B(0, M, x, y, 0, e, .2, .3, K, 13);
+        B(0, M, x, y, 0, e - .06, .07, .32, c, 19, 3);
+      }
+      sym(J(M, 0, 1.2, 0), n, .4, .08, .32, c, 3);
+    } else {
+      V(k ? R : O, 3);
+      if (k) q(M, /*@lock
 0 4 0  0 3 0  0 0  67 7 8
 0 3 1  0 40 0  -8 16  8 3 70
 */'HSVSSSl/0DS|SKd0+o', .03);
-    else if (!k) q(M, /*@strip
+      else q(M, /*@strip
 0 4 0  0 3 0  0 0  67 7 8
 0 3 0  0 40 0  0 0  50 1 8
 */'HSVSSSl/0@S|SSSZ)0', .03);
+    }
   } else if (kind == 'exit') {
     // landmark: pad with four pylons, a light column and rising rings (red, dim and still when closed)
     const c = on ? G : R, g = on ? 1 : .25;
@@ -504,6 +546,43 @@ export function prop(kind, M, t, o = {}) {
 2 3 0  0 11 0  0 0  12 1 12
 */'0STSSSy+y2SYSSS:2:LyUSSS,,oBS_SSS4)4');
     B(0, M, 0, .025, 0, .66, .02, .66, W, 15);
+  } else if (kind == 'sw') {
+    // switch console (front -z): olive pillar, hazard band, status lamps; the lever stands up red and pulses (o.o 0),
+    // or lies forward, green (o.o 1)
+    const c = u ? G : R;
+    V(c, u ? 1.5 : 2.5 + sin(t * 6) * 1.5);
+    const F = J(M, 0, .55, 0);
+    q(F, /*@sw
+0 2 0  0 -26 0  0 0  32 3 26
+0 6 0  0 -5 0  0 0  22 42 16
+0 4 0  0 -21 0  0 0  23 6 17
+0 1 0  0 17 0  0 0  26 5 20
+0 3 0  0 4 -8  0 0  14 9 1
+0 3 0  0 4 8  0 0  14 9 1
+0 3 1  11 4 0  0 0  1 30 4
+2 2 1  6 21 0  0 0  6 3 6
+*/'8S9SSSH+BXSNSSS>R8HS>SSS?.90SeSSSB-<@SWKSS61)@SW[SS61)D_WSSS)F,>YiSSS.+.', .02);
+    P(2, F, 0, .45, 0, 0, 0, H, .07, .2, .07, D, 13);
+    const L = J(F, 0, .45, 0, u ? -1.3 : .45);
+    P(2, L, 0, .2, 0, 0, 0, 0, .05, .4, .05, D, 13);
+    B(1, L, 0, .42, 0, .15, .15, .15, c, 19, A[2]);
+  } else if (kind == 'tp') {
+    // teleporter: 1.6 m pad with a glowing ring, three short fins, a vortex of cyan and white dashes that rise, turn and narrow
+    V(C, 3 + sin(t * 3));
+    q(M, /*@tp
+2 2 0  0 2 0  0 0  82 4 82
+2 3 0  0 4 0  0 0  72 1 72
+2 1 0  0 5 0  0 0  64 1 64
+2 3 0  0 6 0  0 0  30 1 30
+0 1 0  0 14 37  0 0  4 26 12
+0 1 1  32 14 -18  0 21  4 26 12
+0 3 0  0 28 33  0 0  3 3 5
+0 3 1  29 28 -16  0 21  3 3 5
+*/':SUSSS{,{BSWSSSq)q2SXSSSi)iBSYSSSF)F0SbySS,B44tbASi,B4@SpuSS++-DqpCSi++-', .02);
+    for (let i = 0; i < 36; i++) {
+      const h = (i / 36 + t * .4) % 1, a = i * 2.09 + h * 7 + t * 2, r = .58 - h * .3;
+      P(0, M, sin(a) * r, .12 + h * 1.9, cos(a) * r, 0, a, -.45, .26 - h * .1, .035, .035, i % 3 ? C : WH, 19, 7 * (1 - h) * Math.min(1, h * 9));
+    }
   } else if (kind == 'gren') gren(M, t);
   else if (kind == 'mine') {
     V(R, on ? (sin(t * 14) > 0) * 7 : .3);
