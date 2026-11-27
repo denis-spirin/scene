@@ -5,7 +5,7 @@ import * as R from './render.js';
 import * as MD from './models.js';
 import * as PR from './props.js';
 import * as FX from './fx.js';
-import { m4, trs, clamp } from './math.js';
+import { m4, trs, clamp, rng } from './math.js';
 import { sfx, music, intensity, listener } from './audio.js';
 import { ET, spawnEnemy, wake, enemies, drawEnemies, hit, died } from './ai.js';
 import { AT, AMAX, WN, setW, weapons, projectiles, drawWeapons, resetW, shots } from './weap.js';
@@ -17,7 +17,7 @@ const { sin, cos, abs, min, max, hypot, sqrt, PI, ceil } = Math, rnd = Math.rand
 export const G = {
   seed: 1, floor: 1, st: 0, t: 0, time: 0, ft: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, crit: 0, kill: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0,
   noise: 0, heat: 0, boss: 0, bossName: '', god: 0, obj: '', prompt: '', combo: 1, ck: 0, ct: 0, score: 0, nums: [], rr: 25, up: 0, upn: 0,
-  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, dead: [], cfg: { fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 },
+  endless: 0, hard: 0, easy: 0, mod: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, dead: [], cfg: { fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 },
 };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, alt: 0, d: 0, c: 0, g: 0, m: 0, use: 0 };
 export const pl = {};
@@ -29,6 +29,8 @@ const M = m4(), H = {}, rooms = {};
 let pdT = 0, lastPc = 0, pj = 0, pu = 0;
 
 export const say = (s) => { G.msg = s; G.mt = 3.5; };
+// Floor modifiers (from floor 7): the rules of one floor change
+export const MODS = ['', 'LOW GRAVITY', 'VOLATILE MACHINES', 'SCRAP RUSH', 'OVERCLOCK'];
 
 export function newRun() {
   Object.assign(pl, {
@@ -45,7 +47,7 @@ export function loadFloor() {
   R.setLevel(buildMesh());
   Object.assign(pl, {
     x: L.sx, y: L.sy, z: L.sz, vx: 0, vy: 0, vz: 0, yaw: L.syaw, pitch: 0, bob: 0, gnd: 1, keys: 0, cells: 0, ey: L.sy, hz: 0, hurt: 0, dc: 0, dt: 0,
-    rk: 0, roll: 0, dip: 0, cj: 0, jb: 0, aj: 0, slt: 0, slc: 0, inv: 0, adt: 0, pt: 0, lo: 0, hb: 0, ls: [L.sx, L.sy, L.sz], bx: L.sx, by: L.sy + 2, bz: L.sz,
+    rk: 0, roll: 0, dip: 0, slu: 0, cj: 0, jb: 0, aj: 0, slt: 0, slc: 0, inv: 0, adt: 0, pt: 0, lo: 0, hb: 0, ls: [L.sx, L.sy, L.sz], bx: L.sx, by: L.sy + 2, bz: L.sz,
   });
   { const h = min(22, ch(L.sx, L.sz) - L.sy - 2.5); if (h > 5) Object.assign(pl, { y: L.sy + h, ey: L.sy + h, gnd: 0, vy: -4, fall: 1 }); }
   ents = []; picks = []; bars = []; objs = []; pools = []; tele = []; exitP = 0; seen.fill(0); FX.clear(); resetW();
@@ -64,10 +66,19 @@ export function loadFloor() {
     else if (s.t == 'chest' || s.t == 'shop') { o.c = [40, 40, 100][s.n] + G.floor * [8, 8, 20][s.n]; objs.push(o); }
     else picks.push(o);
   }
+  // Which weapon a weapon pickup gives comes from the seed, so the arsenal differs from run to run.
+  {
+    const r = rng(G.seed + G.floor * 131), un = [1, 2, 3, 4, 5].filter((w) => !pl.own[w] && w < G.floor + 3);
+    for (const p of picks) if (p.t == 'w' && un.length) p.n = un.splice(r() * un.length | 0, 1)[0];
+    for (const p of picks) if (p.t == 'key' && !(p.n > 0 && p.n < 4)) p.n = 0;
+    G.mod = G.floor > 6 && !L.boss ? 1 + r() * 4 | 0 : 0;
+  }
+  if (!L.sub && G.floor > 1) pl.hp = pl.mh;   // a new sector starts with a full repair
   for (const e of ents) if (e.tp == 10) { const r = rooms[RM[(e.z | 0) * W + (e.x | 0)]]; if (r && r.k == 1) e.rm = r; }
   pdT = 0; lastPc = (L.sz | 0) * W + (L.sx | 0);
   music(G.seed, G.floor, L.boss ? 1 : 0);
   objective();
+  if (G.mod) say('MODIFIER // ' + MODS[G.mod]);
 }
 
 // The exit opens when the objective of the floor is complete.
@@ -105,10 +116,11 @@ export function move(o, dx, dz, r, h) {
 }
 export const ground = (x, z, r) => max(fh(x - r, z - r), fh(x + r, z - r), fh(x - r, z + r), fh(x + r, z + r), fh(x, z));
 // gravity + ground contact. Returns the landing speed when the entity lands.
-export function vert(o, dt, r, h) {
-  const g = ground(o.x, o.z, r), was = o.gnd;
-  let land = 0;
-  o.vy -= 21 * dt; o.y += o.vy * dt;
+export function vert(o, dt, r, h, gr = 21) {
+  let g = ground(o.x, o.z, r), land = 0;
+  const was = o.gnd;
+  if (g > o.y + 1.5) g = o.y;   // inside a wall or a closed door: do not lift the entity
+  o.vy -= gr * dt; o.y += o.vy * dt;
   if (o.y <= g || was && o.vy <= 0 && o.y - g < .35) { if (!was) land = -o.vy; o.y = g; o.vy = 0; o.gnd = 1; } else o.gnd = 0;
   // ceiling: only above open cells (a corner of a large entity can be in a wall cell)
   const cc = (x, z) => { const c = ch(x, z); return c > fh(x, z) ? c : 1e9; }, c = min(cc(o.x - r, o.z - r), cc(o.x + r, o.z - r), cc(o.x - r, o.z + r), cc(o.x + r, o.z + r));
@@ -157,7 +169,7 @@ export const los = (x, y, z, tx, ty, tz) => { const l = hypot(tx - x, ty - y, tz
 // ---------- damage
 export function damage(d, x, z) {
   if (G.god || G.st != 1 || pl.inv > 0) return;
-  d *= (G.hard ? 1.35 : 1) * (1 + (G.floor - 1) * .04) * (1 + (G.floor > 12) * .15 * ((G.floor - 1) / 12 | 0));
+  d *= (G.hard ? 1.35 : G.easy ? .6 : 1) * (G.mod == 4 ? 1.3 : 1) * (1 + (G.floor - 1) * .04) * (1 + (G.floor > 12) * .15 * ((G.floor - 1) / 12 | 0));
   pl.rgt = 3;
   const a = min(pl.ar, d * .6); pl.ar -= a; pl.hp -= d - a;
   pl.hurt = max(pl.hurt, min(1, .3 + d / 25)); G.shake = max(G.shake, min(.6, d / 20)); pl.roll += (rnd() - .5) * min(.1, d / 150); sfx(9);
@@ -178,7 +190,7 @@ function num(e, x, y, z, v, c) {
 export function scrap(x, y, z, v) {
   for (let n = clamp(v / 4 | 0, 1, 7), i = n; i--;) picks.push({ t: 'sc', v: ceil(v / n), x, y, z, vx: rnd() * 6 - 3, vy: 3 + rnd() * 3, vz: rnd() * 6 - 3, l: 30 });
 }
-const drop = (x, z, t, n) => picks.push({ t, n, x, y: ground(x, z, .2), z });
+export const drop = (x, z, t, n) => picks.push({ t, n, x, y: ground(x, z, .2), z });
 // k: damage kind (see hit() in ai.js). (dx,dz): direction of the shot. cr: critical hit.
 export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0, cr = 0) {
   if (e.hp <= 0) return;
@@ -210,16 +222,17 @@ function kill(e, k) {
   if (k == 3) pl.ar = min(100, pl.ar + (pl.mel > 1 ? 15 : 0));
   if (!boss && !e.nr && e.tp != 10 && e.tp != 14) G.dead.push({ tp: e.tp, x: e.x, y: e.y, z: e.z, el: e.el, t: 25 });
   if (e.nr) { }   // from a hive or rebuilt: no reward
-  else if (scrap(e.x, cy, e.z, (boss ? 150 : e.mh / 20 + 1) * (.85 + G.combo * .15) * (pl.mag > 1 ? 1.25 : 1)), k == 3 && rnd() < .35) drop(e.x, e.z, 'hp', 1);
+  else if (scrap(e.x, cy, e.z, (boss ? 150 : e.mh / 20 + 1) * (.85 + G.combo * .15) * (pl.mag > 1 ? 1.5 : 1) * (G.mod == 3 ? 2 : 1)), k == 3 && rnd() < .35) drop(e.x, e.z, 'hp', 1);
   else if (rnd() < .28 * pl.luck) {
     // drop what the player needs: health when low, else ammo for an owned weapon, else armour
     const a = [1, 2, 3, 4].filter((i) => pl.own.some((o, w) => o && AT[w] == i) && pl.am[i] < AMAX[i] * pl.cap * .6);
     pl.hp < pl.mh * .5 && rnd() < .6 ? drop(e.x, e.z, 'hp') : a.length && rnd() < .75 ? drop(e.x, e.z, 'a', a[rnd() * a.length | 0]) : drop(e.x, e.z, 'ar');
   }
-  if (pl.chain) explode(e.x, cy, e.z, 2.8, 35, 1);
+  if (pl.chain) explode(e.x, cy, e.z, 2.8, 35, 3);
+  if (G.mod == 2 && !boss) explode(e.x, cy, e.z, 3, 30, 2);
   died(e);
   if (boss) {
-    G.boss = 0; G.shake = 2; tele = []; say(G.bossName + ' DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5);
+    G.boss = 0; G.shake = 2; tele = []; pl.mh += 10; pl.hp += 10; say(G.bossName + ' DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5);
     for (const o of ents) if (o != e) hurt(o, 1e4, o.x, o.y + 1, o.z, 2);
   }
 }
@@ -236,7 +249,7 @@ export function explode(x, y, z, r, d, who) {
   const pd = hypot(pl.x - x, pl.y + .9 - y, pl.z - z);
   G.shake = max(G.shake, clamp(1.6 - pd / 9, 0, 1.2));
   const vis = (tx, ty, tz) => los(x, y + .1, z, tx, ty, tz);
-  if (pd < r && vis(pl.x, pl.y + .9, pl.z)) { damage(d * (1 - pd / r) * (who == 1 ? .35 : who ? .7 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
+  if (who < 3 && pd < r && vis(pl.x, pl.y + .9, pl.z)) { damage(d * (1 - pd / r) * (who == 1 ? .35 : who ? .5 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
   if (who) for (const e of ents) { const cy = e.y + eh(e) / 2, q = max(0, hypot(e.x - x, cy - y, e.z - z) - er(e)); if (q < r && vis(e.x, cy, e.z)) hurt(e, d * (1 - q / r), e.x, cy, e.z, 2, e.x - x, e.z - z); }
   for (const b of bars) if (b.hp > 0 && hypot(b.x - x, b.y - y, b.z - z) < r && vis(b.x, b.y + .6, b.z)) { b.hp = 0; b.f = .1 + rnd() * .2; }
   if (who) crack(x, z, d);
@@ -248,7 +261,7 @@ const MIX = [0, 0, 1, 1, 2, 5, 5, 3, 6, 6, 7, 8, 9, 9];
 function wave(a) {
   a.w++;
   for (let n = (2 + a.w + G.floor / 2) * (a.r.big ? 2.2 : 1) | 0; n--;) {
-    const p = a.r.pts[rnd() * a.r.pts.length | 0];
+    const far = a.r.pts.filter((p) => hypot(p.x - pl.x, p.z - pl.z) > 6), ps = far.length ? far : a.r.pts, p = ps[rnd() * ps.length | 0];
     tele.push({ x: p.x, y: p.y, z: p.z, n: MIX[rnd() * min(MIX.length, 2 + G.floor * 1.5) | 0], el: G.floor > 3 && rnd() < .1 ? 1 + rnd() * 3 | 0 : 0, t: .8 + rnd() * .6, r: a.r });
   }
   sfx(38, pl.x, pl.y, pl.z);
@@ -318,7 +331,7 @@ export function update(dt) {
   for (const q of L.trg || []) if (hypot(q.x - pl.x, q.z - pl.z) < q.r) fire(q.id, q.msg);
   G.dead = G.dead.filter((q) => (q.t -= dt) > 0);
   move(pl, pl.vx * dt, pl.vz * dt, .3, 1.75);
-  const land = vert(pl, dt, .3, 1.75);
+  const land = vert(pl, dt, .3, 1.75, G.mod == 1 ? 11 : 21);
   if (land > 6) { sfx(15, undefined, 0, 0, min(1, land / 12)); G.shake = max(G.shake, land / 25); pl.dip = min(.25, land / 50); }
   if (land && pl.fall) { pl.fall = 0; G.shake = .9; sfx(4, undefined, 0, 0, .35, .6); FX.ring(pl.x, pl.y + .05, pl.z, 5, 1, .8, .5); FX.burst(14, pl.x, pl.y + .2, pl.z, 4, 1.2, .5, .02, .018, .016, .5, -1, 0, 1); }
   pl.ey = abs(pl.y - pl.ey) > 1.2 || !pl.gnd ? pl.y : pl.ey + (pl.y - pl.ey) * min(1, dt * 16);
@@ -329,7 +342,7 @@ export function update(dt) {
   if ((pl.rgt -= dt) < 0 && pl.ar < 25 + 25 * pl.regen && pl.regen) pl.ar += dt * 3;
   const pc = (pl.z | 0) * W + (pl.x | 0);
   // sludge, pits
-  if (FL[pc] & 2 && pl.gnd && pl.hz < 0) { pl.hz = .5; damage(6); G.pf = .6; }
+  if (FL[pc] & 2 && pl.gnd) { if (pl.hz < 0) { pl.hz = .5; damage(6); G.pf = .6; } if ((pl.slu += dt) > 2.5) pl.y = -99; } else pl.slu = 0;
   if (pl.y < pl.ls[1] - 9) { pl.x = pl.ls[0]; pl.y = pl.ey = pl.ls[1]; pl.z = pl.ls[2]; pl.vx = pl.vy = pl.vz = 0; pl.inv = 0; damage(15); pl.inv = 1; say('RECOVERED FROM THE VOID'); }
   // low health
   pl.lo = clamp(1 - pl.hp / 35, 0, 1);
@@ -367,9 +380,11 @@ export function update(dt) {
       if (pl.keys >> d.lk - 3 & 1) { say(KEY[d.lk - 3] + ' DOOR OPEN'); d.lk = 0; sfx(12); }
       else if (!d.w) { d.w = 1; sfx(23); say('NEEDS THE ' + KEY[d.lk - 3] + ' KEY'); }
     } else if (!near) d.w = 0;
-    for (const e of ents) if (e.st && hypot(e.x - d.x, e.z - d.z) < 2.4) near = 1;
+    // a locked door stays open while something is in the doorway
+    let block = hypot(pl.x - d.x, pl.z - d.z) < 1.3;
+    for (const e of ents) if (e.st) { const q = hypot(e.x - d.x, e.z - d.z); if (q < 2.4) near = 1; if (q < 1.2 + er(e)) block = 1; }
     const o = d.o;
-    d.o = clamp(o + (d.op || near && !d.lk ? dt : -dt) * 2.6, d.lk == 2 ? d.op | 0 : 0, 1);
+    d.o = clamp(o + (d.op || near && !d.lk || block && d.lk == 1 ? dt : -dt) * 2.6, d.lk == 2 ? d.op | 0 : 0, 1);
     if (o != d.o && (o == 0 || o == 1)) sfx(13, d.x, d.y + 1, d.z, .6);
   }
 
@@ -477,8 +492,10 @@ export function update(dt) {
   // --- chests and shop pedestals
   G.prompt = '';
   const use = IN.use && !pu; pu = IN.use;
+  let no = 0, nd = 1.7;
+  for (const o of objs) { const d = hypot(o.x - pl.x, o.z - pl.z); if (d < nd && abs(o.y - pl.y) < 1.5 && (o.t == 'chest' || !o.o)) { nd = d; no = o; } }
   for (const o of objs) {
-    const near = hypot(o.x - pl.x, o.z - pl.z) < 1.7 && abs(o.y - pl.y) < 1.5;
+    const near = o == no;
     if (o.t == 'chest') {
       if (near && !o.o) { o.o = .01; sfx(40, o.x, o.y, o.z); scrap(o.x, o.y + .8, o.z, 20 + G.floor * 4); drop(o.x + (ground(o.x + .8, o.z, .2) - o.y < .5 ? .8 : -.8), o.z, rnd() < .5 ? 'ar' : 'a', 1 + rnd() * 4 | 0); }
       if (o.o) o.o = min(1, o.o + dt * 3);
@@ -492,7 +509,7 @@ export function update(dt) {
         else {
           pl.sc -= c; sfx(30); o.c = o.c * 1.6 | 0;
           if (!o.n) pl.hp = min(pl.mh, pl.hp + 60);
-          else if (o.n < 2) for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0;
+          else if (o.n < 2) pl.own.map((w, i) => w && i && (pl.am[AT[i]] = AMAX[AT[i]] * pl.cap | 0));
           else { o.o = 1; G.up = 1; G.st = 2; }
         }
       }

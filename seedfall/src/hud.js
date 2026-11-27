@@ -1,5 +1,5 @@
 // HUD, screens and stored data (HTML above the canvas).
-import { G, pl, WN, AT, UP, seen, picks, ents, exitP, exitOpen } from './game.js';
+import { G, pl, WN, AT, UP, MODS, seen, picks, ents, exitP, exitOpen } from './game.js';
 import { W, F, C, FL, DI, L } from './level.js';
 import * as R from './render.js';
 
@@ -54,7 +54,7 @@ export function hud(dt) {
   // new floor: sector colour and the intro card (not on boss floors: the boss bar names the boss). Only in play.
   if (G.floor != fl0 && on) {
     fl0 = G.floor; accent();
-    L.boss || H('si', `<small>SECTOR ${L.sec + 1}</small><b>${L.name}</b><p>FLOOR ${G.floor}</p><em>${G.obj}</em>`);
+    L.boss || H('si', `<small>SECTOR ${L.sec + 1}</small><b>${L.name}</b><p>FLOOR ${G.floor}</p><em>${G.obj}${G.mod ? ' // ' + MODS[G.mod] : ''}</em>`);
   }
   on || H('si', '');
   // vitals (the renderer draws the low health vignette)
@@ -143,7 +143,7 @@ const two = (a, b) => `<div class=w><div>${a}</div><div class="rc p">${b}</div><
 // control list for the title and the pause screen
 const KH = `<p class=kh>${'WASD MOVE|MOUSE AIM|LMB FIRE|RMB ALT FIRE|SPACE JUMP|SHIFT DASH|C SLIDE|G GRENADE|F MELEE|E USE|1-6 WEAPON|M MUTE|ESC PAUSE'.replace(/(\S+) ([^|]+)\|?/g, '<span><kbd>$1</kbd> $2</span>')}</p>`;
 // the run: labelled numbers, then the upgrades taken
-const run = (seed) => `<div class=g>${[['SEED', seed + (G.hard ? ' H' : '')], ['FLOOR', G.floor], ['SECTOR', L.sec + 1], ['TIME', time(G.time)], ['KILLS', G.kills], ['SCORE', fmt(G.score)]]
+const run = (seed) => `<div class=g>${[['SEED', seed + (G.hard ? ' H' : G.easy ? ' A' : '')], ['FLOOR', G.floor], ['SECTOR', L.sec + 1], ['TIME', time(G.time)], ['KILLS', G.kills], ['SCORE', fmt(G.score)]]
   .map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div><small>BUILD</small><div class=ch>${pl.ups.map((n, i) => n ? `<i class=r${UP[i][2]}>${UP[i][0]}${n > 1 ? ' ×' + n : ''}</i>` : '').join('') || '<i>NO UPGRADES YET</i>'}</div>`;
 
 // wordmark: chamfered stroke letters; the lower slice of each letter has dropped
@@ -151,7 +151,7 @@ const LG = { S: 'M6 0H1L0 1V4L1 5H5L6 6V9L5 10H0', E: 'M6 0H0V10H6M0 5H5', D: 'M
 const LOGO = `<svg viewBox="-1 -1 71 14" fill=none stroke-width=1.5 stroke-linecap=square><clipPath id=l1><path d="M-2-2h80v9.2h-80z"/></clipPath><clipPath id=l2><path d="M-2 7.2h80v9h-80z"/></clipPath><g id=lw>${[...'SEEDFALL'].map((c, i) => `<path transform=translate(${i * 9}) d="${LG[c]}"/>`).join('')}</g><use href=#lw clip-path=url(#l1) stroke=#e6e9e3 /><use href=#lw clip-path=url(#l2) transform=translate(0,1.4) stroke=var(--a) /></svg>`;
 
 export const titleHTML = (seed) => two(`<h1>${LOGO}</h1><p class=tg>A procedural shooter in <span>SIZE00</span> bytes. Fall through twelve floors of a dead seed vault and shut down the Core.</p>
-${btn('s', 'START DESCENT', 'm')}${btn('d', 'DAILY SEED<u>' + new Date().toISOString().slice(0, 10) + '</u>')}${btn('h', `DIFFICULTY<span><u class=${G.hard ? '' : 'on'}>NORMAL</u> <u class=${G.hard ? 'on' : ''}>HARD</u></span>`)}${btn('o', 'SETTINGS')}
+${btn('s', 'START DESCENT', 'm')}${btn('d', 'DAILY SEED<u>' + new Date().toISOString().slice(0, 10) + '</u>')}${btn('h', `DIFFICULTY<span><u class=${G.easy ? 'on' : ''}>ASSIST</u> <u class=${G.hard || G.easy ? '' : 'on'}>NORMAL</u> <u class=${G.hard ? 'on' : ''}>HARD</u></span>`)}${btn('o', 'SETTINGS')}
 <label>SEED <input id=sd value="${seed}" maxlength=12 spellcheck=false></label>`,
   // stored values go through numbers only
   `<small>VAULT RECORDS</small>${row('DEEPEST FLOOR', S.b | 0) + row('BEST SCORE', fmt(Math.max(0, ...Object.values(S.s).map((v) => v && v[1])))) + row('CORE SHUTDOWNS', S.w | 0)}`) + KH;

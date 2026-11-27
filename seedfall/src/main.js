@@ -48,7 +48,7 @@ function screens() {      // called after update when the state changed
 // stores the result of the run: best floor and score for each seed (20 seeds), deepest floor, wins
 function record() {
   // '_' first: keys that look like numbers would not keep the insertion order
-  const k = '_' + seedS + (G.hard ? '*' : ''), o = S.s[k] || [0, 0], nb = G.score > o[1];
+  const k = '_' + seedS + (G.hard ? '*' : G.easy ? '-' : ''), o = S.s[k] || [0, 0], nb = G.score > o[1];
   delete S.s[k]; S.s[k] = [Math.max(o[0], G.floor), Math.max(o[1], G.score | 0)];
   const ks = Object.keys(S.s);
   if (ks.length > 20) delete S.s[ks[0]];   // the oldest (k is the last)
@@ -60,14 +60,14 @@ function record() {
 const ACT = {
   s: () => start(),
   d: () => { setSeed('D' + new Date().toISOString().slice(0, 10).replace(/-/g, '')); start(1); },
-  h: () => { G.hard ^= 1; title(); },
+  h: () => { const d = (G.hard ? 1 : G.easy ? 2 : 0) + 1; G.hard = d == 1; G.easy = d == 2; title(); },
   o: () => { sub = 1; show(setHTML(), G.st == 4); },
   x: back, r: play, rs: () => start(1), q: title, rt: () => start(), ns: () => { setSeed(); start(); },
   en: () => { endless(); play(); },
   rr: () => reroll() ? ups() : AU.sfx(23),
   k: (b) => choose(+b.dataset.i),
   cp: (b) => {
-    const s = `SEEDFALL #${seedS}${G.hard ? ' HARD' : ''} - floor ${G.floor} - ${time(G.time)} - ${G.kills} kills - ${fmt(G.score)} pts ${location.href}`;
+    const s = `SEEDFALL #${seedS}${G.hard ? ' HARD' : G.easy ? ' ASSIST' : ''} - floor ${G.floor} - ${time(G.time)} - ${G.kills} kills - ${fmt(G.score)} pts ${location.href}`;
     try { navigator.clipboard.writeText(s).then(() => b.textContent = 'COPIED', () => { }); } catch (e) { }
   },
 };

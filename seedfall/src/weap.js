@@ -15,7 +15,7 @@ export const WN = ['SIDEARM', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER', 'LANCE', 'AR
 export const AT = [0, 1, 2, 3, 4, 2];          // ammo type of each weapon
 export const AMAX = [0, 40, 240, 24, 20];      // by ammo type: shells, cells, rockets, slugs
 // cooldown, damage, pellets, spread, camera kick, alt cooldown, alt ammo cost
-const WP = [[.26, 16, 1, .006, .012, 0, 0], [.85, 9, 10, .075, .05, 1.3, 2], [.085, 12, 1, .018, .006, 1.5, 15], [.9, 110, 1, 0, .035, .7, 1], [1.2, 125, 1, 0, .06, 0, 0], [.07, 8, 1, 0, .002, 2, 25]];
+const WP = [[.26, 16, 1, .006, .012, 0, 0], [.85, 9, 10, .075, .05, 1.3, 2], [.085, 12, 1, .018, .006, 1.5, 15], [.9, 110, 1, 0, .035, .7, 1], [1.2, 100, 1, 0, .06, 0, 0], [.07, 8, 1, 0, .002, 2, 25]];
 // Projectile kinds (colour): 0 pulse bolt, 1 rocket, 2 enemy bolt, 3 enemy rocket, 4 grenade, 5 plasma orb, 6 mortar shell, 7 acid
 export const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1], [.6, .8, .2], [.5, .7, 1], [1, .45, .1], [.4, 1, .2]];
 // Shot: x,y,z, vx,vy,vz, k kind, o 1 = from an enemy, d damage, l life, g gravity, r blast radius, b bounces, p pool [radius, life, damage]
@@ -27,13 +27,13 @@ export const UP = [
   ['PLATING', '+25 max health. Repair 50.', 0, () => { pl.mh += 25; pl.hp = min(pl.mh, pl.hp + 50); }],
   ['OVERCHARGE', '+15% weapon damage.', 0, () => pl.dmg += .15],
   ['RAPID CYCLER', '+12% fire rate.', 0, () => pl.rate += .12],
-  ['SERVOS', '+8% move speed.', 0, () => pl.spd += .08],
+  ['SERVOS', '+12% move speed.', 0, () => pl.spd += .12],
   ['DEEP POCKETS', '+40% ammo capacity. Full ammo.', 0, () => { pl.cap += .4; for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0; }],
-  ['SCAVENGER', '+2 health for each kill.', 0, () => pl.leech += 2],
+  ['SCAVENGER', '+2 health for each kill.', 0, () => pl.leech += 2, 1],
   ['WARHEADS', '+30% blast radius and damage.', 0, () => pl.spl += .3],
   ['NANOWEAVE', 'Armour regenerates. +25 to its limit.', 0, () => pl.regen++],
-  ['QUICK DASH', 'The dash recharges 30% faster.', 0, () => pl.dcd *= .7],
-  ['MAGNET', 'Larger pickup range. +25% scrap.', 0, () => pl.mag += 1.2, 1],
+  ['QUICK DASH', 'The dash recharges 40% faster.', 0, () => pl.dcd *= .6, 1],
+  ['MAGNET', 'Larger pickup range. +50% scrap.', 0, () => pl.mag += 1.2, 1],
   ['BRAWLER', 'Melee damage +60%. Melee kills give armour.', 0, () => pl.mel += .6],
   ['BANDOLIER', '+1 grenade. Grenades recharge.', 0, () => { pl.gm++; pl.gr++; pl.grr = 1; }],
   ['MARKSMAN', 'Critical hits do +100% more.', 1, () => pl.crit++],
@@ -46,11 +46,11 @@ export const UP = [
   ['CAPACITOR', 'Alt fire recharges 40% faster.', 1, () => pl.capa *= 1.4],
   ['LUCKY', '+50% drops. Shops cost 25% less.', 1, () => pl.luck += .5, 1],
   ['GLASS CORE', '+40% damage. -30 max health.', 1, () => { pl.dmg += .4; pl.mh = max(20, pl.mh - 30); pl.hp = min(pl.hp, pl.mh); }, 1],
-  ['TWIN JETS', 'Jump again in the air.', 2, () => pl.dj = 1, 1],
+  ['TWIN JETS', 'Jump again in the air.', 1, () => pl.dj = 1, 1],
   ['PHASE DASH', 'The dash goes through enemies and hurts them. No damage during the dash.', 2, () => pl.ph = 1, 1],
   ['CHAIN REACTION', 'Destroyed enemies explode.', 2, () => pl.chain = 1, 1],
   ['BUDDY', 'A drone that fights for you.', 2, () => pl.bud++],
-  ['SECOND WIND', 'Return from destruction one time.', 2, () => pl.sw2++],
+  ['SECOND WIND', 'Return from destruction one time.', 2, () => pl.sw2++, 1],
 ];
 // Three different upgrades for the upgrade screen. Rare and legendary upgrades come less often.
 export function upChoices() {
@@ -83,7 +83,7 @@ export function resetW() {
 export function setW(i) { if (pl.own[i] && i != pl.w) { pl.w = i; pl.sw = 1; pl.cd = max(pl.cd, .25); pl.ch = 0; } }
 
 const pmul = () => pl.dmg * (pl.last && pl.hp < pl.mh * .35 ? 1.5 : 1);
-const rate = () => pl.rate * (pl.adt > 0 ? 1.25 : 1);
+const rate = () => pl.rate * (pl.adt > 0 ? 1.25 : 1) * (G.mod == 4 ? 1.3 : 1);
 const kick = (k) => { pl.rk += k; G.shake = max(G.shake, k * 5); };
 const knock = (e, d) => { e.kx = (e.kx || 0) + fx * d; e.kz = (e.kz || 0) + fz * d; };
 // view basis and the muzzle position of the current weapon
@@ -125,7 +125,7 @@ function fire(w) {
   pl.cd = P[0] / rate(); kick(P[4]); pl.lc = 0;
   if (w == 5) return arc();
   sfx(w == 4 ? 24 : w); flash(w);
-  if (w < 2) { let hw = 0; for (let i = P[2]; i--;) hw |= line(P[1], P[3], 0, 0, 1.6, 1.1, .5, .014); if (hw) sfx(5, mx + fx * 6, my + fy * 6, mz + fz * 6, .3); }
+  if (w < 2) { let hw = 0; for (let i = P[2]; i--;) hw |= line(P[1] * (w ? 1 : 1 + G.floor * .04), P[3], 0, 0, 1.6, 1.1, .5, .014); if (hw) sfx(5, mx + fx * 6, my + fy * 6, mz + fz * 6, .3); }
   else if (w == 4) line(P[1], 0, 1, 5, .8, 2, 4, .06, .35);
   else shot(w - 2, w < 3 ? 46 : 24, P[1] * pmul(), w < 3 ? 0 : { r: 4.2 * pl.spl });
 }
@@ -156,7 +156,7 @@ function alt(w) {
 // arc caster: lightning to the enemy nearest to the aim line, then to 2 more
 function arc() {
   const c = R.cam, done = [];
-  let px = mx, py = my, pz = mz, d = WP[5][1] * pmul(), best = 0, bs = .94;
+  let px = mx, py = my, pz = mz, d = WP[5][1] * pmul(), best = 0, bs = .96;
   sfx(25, undefined, 0, 0, .45, .9 + rnd() * .2); pl.k = .4; G.noise = 1;
   for (const e of ents) {
     const ty = e.y + eh(e) * .6, tx = e.x - c.x, tz = e.z - c.z, l = hypot(tx, ty - c.y, tz), s = (tx * fx + (ty - c.y) * fy + tz * fz) / l;
@@ -233,7 +233,7 @@ export function projectiles(dt) {
           if (hypot(s.vx, s.vy, s.vz) > 2) sfx(27, s.x, s.y, s.z, .5);
         } else hit = 1;
         s.x = px; s.y = py; s.z = pz;
-      } else if (s.o) { if (hypot(pl.x - s.x, pl.z - s.z) < .42 && s.y > pl.y && s.y < pl.y + 1.8) hit = 2; }
+      } else if (s.o) { if (hypot(pl.x - s.x, pl.z - s.z) < .42 && s.y > pl.y && s.y < pl.y + (pl.slt > 0 ? 1 : 1.8)) hit = 2; }
       else for (const e of ents) if (hypot(e.x - s.x, e.z - s.z) < er(e) + .18 && s.y > e.y - .15 && s.y < e.y + eh(e) + .15) { hit = 1; hitE = e; break; }
       for (const b of bars) if (hypot(b.x - s.x, b.z - s.z) < .5 && s.y < b.y + 1.2 && s.y > b.y) { hit = 1; if (!s.o) b.hp -= s.d; }
     }

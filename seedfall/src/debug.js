@@ -96,6 +96,14 @@ export function debugInit(api) {
         for (let q = 0; q < 4; q++) if (canStep(ci, q)) { const j = ci + DX[q] + DZ[q] * W; if (BD[j] >= 0 && BD[j] < best) { best = BD[j]; bj = j; } }
         if (bj >= 0) { mx = bj % W + .5 - pl.x; mz = (bj / W | 0) + .5 - pl.z; }
       }
+      else if (BD[ci] < 0) {
+        // on a ledge that the path field does not reach (a blast threw the bot there): step down to the nearest cell of the field
+        let b = 1e9;
+        for (let dz = -3; dz < 4; dz++) for (let dx = -3; dx < 4; dx++) {
+          const j = ci + dx + dz * W, d = Math.hypot(dx, dz);
+          if (BD[j] >= 0 && F[j] < pl.y + .4 && d < b) { b = d; mx = j % W + .5 - pl.x; mz = (j / W | 0) + .5 - pl.z; }
+        }
+      }
       const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
       // aim at the nearest enemy that sees the player
       let e = 0, bd = 40;
