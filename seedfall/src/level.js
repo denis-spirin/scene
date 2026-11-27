@@ -315,6 +315,6 @@ function build(R, floor) {
     }
     add('a1', r0);
   }
-  L.syaw = 0;
+  L.syaw = Math.atan2(r0.dr[0].x - L.sx, L.sz - r0.dr[0].z);
   return 1;
 }

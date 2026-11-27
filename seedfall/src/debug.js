@@ -1,28 +1,82 @@
 // Debug hooks for the headless tools. This module is not in the release build.
 import * as R from './render.js';
-import { L, F, C, RR, DI, FL, W, NMAT, THEMES } from './level.js';
+import * as GM from './game.js';
+import * as FX from './fx.js';
+import { L, F, C, RR, DI, FL, W, N, NMAT, THEMES, flood, canStep, DX, DZ } from './level.js';
 import { custom, box } from './mesh.js';
 import * as MD from './models.js';
 import { m4, trs } from './math.js';
 
-export function debugInit(G) {
-  let fr = 0, view = 0;
-  const M = m4();
+export function debugInit(api) {
+  const { G, pl, IN } = GM;
+  let fr = 0, view = 0, bot = 0, bt = 0;
+  const M = m4(), BD = new Int16Array(N);
   const D = window.D = {
-    ready: 1, R, L, G, MD,
+    ready: 1, R, L, G, GM, MD, pl, api, hold: 0,
     cam: R.cam,
     // waits for n rendered frames
     frames: (n) => new Promise((ok) => { const e = fr + n; const w = () => fr >= e ? ok() : setTimeout(w, 30); w(); }),
     // ASCII map of the level
-    map: () => { let s = ''; for (let z = 0; z < W; z++) { for (let x = 0; x < W; x++) { const i = z * W + x; s += F[i] > 90 ? ' ' : F[i] >= C[i] ? '#' : RR[i] ? '/' : FL[i] & 1 ? '+' : '.'; } s += '\n'; } return s; },
-    // camera: position, yaw, pitch
-    tp: (x, y, z, yaw = 0, pitch = 0) => Object.assign(R.cam, { x, y, z, yaw, pitch }),
+    map: () => { let s = ''; for (let z = 0; z < W; z++) { for (let x = 0; x < W; x++) { const i = z * W + x; s += F[i] > 90 ? ' ' : F[i] >= C[i] ? '#' : RR[i] ? '/' : FL[i] & 1 ? '+' : FL[i] & 2 ? '~' : '.'; } s += '\n'; } return s; },
+    // camera: position, yaw, pitch (title state or free view). hold = 1 stops the title camera.
+    tp: (x, y, z, yaw = 0, pitch = 0) => { D.hold = 1; Object.assign(R.cam, { x, y, z, yaw, pitch }); },
+    // starts a run without pointer lock. floor: jump to that floor.
+    start: (floor) => { api.start(); if (floor) { G.floor = floor; GM.loadFloor(); } },
+    // moves the player (play state)
+    go: (x, z, yaw = pl.yaw, pitch = 0) => Object.assign(pl, { x, z, yaw, pitch, y: 9, vy: 0, gnd: 0 }),
+    // n simulation steps without rendering
+    step: (n, dt = 1 / 60) => { for (let i = 0; i < n && G.st == 1; i++) { D.pre(dt); GM.update(dt); GM.draw(G.t, dt); R.drop(); } if (G.st != 1) api.screens(); },
+    // bot: plays the game (walks to the key and the exit, shoots). on: 1 normal, 2 with god mode
+    bot: (on) => { bot = on; G.god = on == 2; },
+    // runs the bot until the given floor or until maxSteps. Returns statistics.
+    run: (toFloor, maxSteps = 60000) => {
+      let n = 0, stuck = 0, lx = 0, lz = 0;
+      const log = [];
+      for (; n < maxSteps && G.floor < toFloor && G.st != 3; n++) {
+        if (G.st == 2) { log.push({ floor: G.floor, t: G.time | 0, kills: G.kills, hp: pl.hp | 0 }); api.choose(api.getChoices()[0]); }
+        D.step(1);
+        if (n % 600 == 0) { if (Math.hypot(pl.x - lx, pl.z - lz) < 1) stuck++; lx = pl.x; lz = pl.z; }
+      }
+      return { floor: G.floor, st: G.st, steps: n, time: G.time | 0, kills: G.kills, hp: pl.hp | 0, stuck, ents: GM.ents.length, log };
+    },
+    state: () => ({ st: G.st, floor: G.floor, hp: pl.hp, ar: pl.ar, x: pl.x, y: pl.y, z: pl.z, key: pl.key, ents: GM.ents.length, awake: GM.ents.filter((e) => e.st).length, picks: GM.picks.length, shots: GM.shots.length, msg: G.msg, lights: L.lights.length, rooms: L.rooms.length }),
+    // called before each update: the bot sets the inputs
+    pre: (dt) => {
+      if (!bot || G.st != 1) return;
+      // target: key, then exit (boss floors: the boss, then the exit)
+      const key = GM.picks.find((p) => p.t == 'key');
+      const tg = L.boss ? (G.boss || GM.exitP) : (!pl.key && key) || GM.exitP;
+      if ((bt -= dt) < 0) { bt = .4; flood((tg.z | 0) * W + (tg.x | 0), BD); }
+      const ci = (pl.z | 0) * W + (pl.x | 0);
+      let mx = tg.x - pl.x, mz = tg.z - pl.z;
+      if (BD[ci] > 1) {
+        let best = BD[ci], bj = -1;
+        for (let q = 0; q < 4; q++) if (canStep(ci, q)) { const j = ci + DX[q] + DZ[q] * W; if (BD[j] >= 0 && BD[j] < best) { best = BD[j]; bj = j; } }
+        if (bj >= 0) { mx = bj % W + .5 - pl.x; mz = (bj / W | 0) + .5 - pl.z; }
+      }
+      const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      // aim at the nearest enemy that sees the player
+      let e = 0, bd = 40;
+      for (const o of GM.ents) { const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (o.los && d < bd) { bd = d; e = o; } }
+      if (e) {
+        const h = [.35, 1.2, .35, 1.3, 2][e.tp];
+        pl.yaw = Math.atan2(e.x - pl.x, pl.z - e.z); pl.pitch = Math.atan2(e.y + h - pl.y - 1.6, bd);
+        if (L.boss && bd < 9) { mx = -mx; mz = -mz; }
+        // best weapon with ammo
+        for (let i = 3; i >= 0; i--) if (pl.own[i] && (!i || pl.am[i] > 0) && !(i == 3 && bd < 6)) { GM.setW(i); break; }
+      } else { pl.yaw = Math.atan2(mx, -mz); pl.pitch = 0; }
+      IN.fire = e ? 1 : 0;
+      const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw);
+      IN.f = mx * s - mz * c; IN.s = mx * c + mz * s; IN.j = 0;
+    },
     // Material test room. swatch(): all materials on one wall (5 x 4 panels of 2 m, material 0 at the bottom left).
     // swatch(m): camera near material m. swatch(m, 1): material m on the floor and on a wall, low camera.
     swatch: (m, room) => {
+      G.st = 0; D.hold = 1;
+      GM.ents.length = GM.picks.length = GM.bars.length = GM.shots.length = 0; FX.clear();
       F.fill(99); C.fill(-99); RR.fill(0); DI.fill(0); FL.fill(0);
       for (let z = 2; z < 24; z++) for (let x = 2; x < 24; x++) { F[z * W + x] = 0; C[z * W + x] = 10; }
-      L.th = THEMES[0]; L.rooms = []; L.doors = [];
+      L.th = THEMES[0]; L.rooms = []; L.doors = []; L.sp = [];
       L.lights = [{ x: 8, y: 5.5, z: 11.5, r: 16, col: [1, .95, .88], f: 0 }, { x: 3, y: 1.2, z: 9, r: 10, col: [.3, .5, .9], f: 0 }];
       R.setLevel(custom(() => {
         if (room) { box(2, -1, 2, 24, 0, 24, m, 1, 8); box(2, 0, 3, 24, 9, 4, m, 1, 8); }
@@ -34,11 +88,10 @@ export function debugInit(G) {
       if (room) D.tp(8, 1.6, 9, .5, -.2);
       else if (m >= 0) D.tp(3.5 + m % 5 * 2.2, 1.2 + (m / 5 | 0) * 2.2, 6.6);
       else D.tp(8, 4.5, 11.2);
-      view = view || { kind: 'none' };
     },
     // Model viewer. kind: 'e' enemy, 'w' weapon, 'p' pickup, 'o' other prop. st: state overrides, st.yaw: view angle,
     // st.d: distance, st.anim: 1 = animate with time
-    show: (kind, type, st = {}) => { view = { kind, type, st }; if (!L.rooms.length || 1) { D.swatch(-1); D.tp(8, 1.5, 9); } },
+    show: (kind, type, st = {}) => { D.swatch(-1); D.tp(8, 1.5, 9); view = { kind, type, st }; },
     draw: (t) => {
       fr++;
       if (!view) return;

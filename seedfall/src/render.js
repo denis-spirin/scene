@@ -182,7 +182,11 @@ export function part(x, y, z, s, r, g, b, a, bx = 0, by = 0, bz = 0, mode = 0) {
   const k = pn++ * 12; pdata[k] = x; pdata[k + 1] = y; pdata[k + 2] = z; pdata[k + 3] = s; pdata[k + 4] = r; pdata[k + 5] = g; pdata[k + 6] = b; pdata[k + 7] = a;
   pdata[k + 8] = bx; pdata[k + 9] = by; pdata[k + 10] = bz; pdata[k + 11] = mode;
 }
-export function light(x, y, z, r, cr, cg, cb) { dls.push([x, y, z, r, cr, cg, cb]); }
+// Dynamic light for this frame. pri: higher wins when there are more than 8.
+export function light(x, y, z, r, cr, cg, cb, pri = 0) { dls.push([x, y, z, r, cr, cg, cb, pri]); }
+
+// Discards the per-frame data without drawing (for fast simulation in tests)
+export function drop() { dls.length = pn = 0; for (const p of idata) for (const o of p) o.n = 0; }
 
 function target(w, h) {
   const t = gl.createTexture(); gl.bindTexture(T2, t); gl.texStorage2D(T2, 1, gl.RGBA16F, w, h); tpar(T2, 1);
@@ -230,9 +234,10 @@ export function render(t) {
   mul(VP, persp(P, cam.fov, asp, .05, 200), V);
   mul(VP2, persp(P, 1.0, asp, .02, 20), V);
   // dynamic lights: nearest 8
-  dls.sort((a, b) => Math.hypot(a[0] - cam.x, a[1] - cam.y, a[2] - cam.z) - a[3] - Math.hypot(b[0] - cam.x, b[1] - cam.y, b[2] - cam.z) + b[3]);
+  const key = (a) => Math.hypot(a[0] - cam.x, a[1] - cam.y, a[2] - cam.z) - a[3] - a[7] * 1e3;
+  dls.sort((a, b) => key(a) - key(b));
   DL.fill(0);
-  for (let i = 0; i < 8 && i < dls.length; i++) { DL.set(dls[i].slice(0, 4), i * 4); DC.set(dls[i].slice(4), i * 3); }
+  for (let i = 0; i < 8 && i < dls.length; i++) { DL.set(dls[i].slice(0, 4), i * 4); DC.set(dls[i].slice(4, 7), i * 3); }
   dls.length = 0;
 
   gl.bindFramebuffer(FB, ms.f); gl.viewport(0, 0, rw, rh);

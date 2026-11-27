@@ -1,1 +1,38 @@
-<!doctype html><meta charset=utf-8><title>SEEDFALL</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;width:100%;height:100%}</style><canvas id=c></canvas><div id=h></div><script>/*JS*/</script>
+<!doctype html><meta charset=utf-8><title>SEEDFALL</title><meta name=viewport content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;overflow:hidden;font:600 12px/1.25 ui-monospace,Menlo,Consolas,monospace;color:#ffc46a;letter-spacing:.14em;text-transform:uppercase;user-select:none}
+#c{position:fixed;width:100%;height:100%}
+#h{position:fixed;inset:0;pointer-events:none;text-shadow:0 0 10px #f808;display:none}
+#h>*{position:absolute}
+b{font-weight:300;font-size:46px;letter-spacing:.02em;display:block;line-height:1}
+small{font-size:10px;opacity:.7}
+#x{left:50%;top:50%;width:2px;height:2px;margin:-1px;background:#fff;box-shadow:0 -8px #fffa,0 8px #fffa,-8px 0 #fffa,8px 0 #fffa;transition:.1s}
+#x.q{background:#f42;box-shadow:-6px -6px #f42,6px 6px #f42,-6px 6px #f42,6px -6px #f42}
+#hl{left:28px;bottom:24px;display:flex;gap:28px}
+#ar{color:#7cf;text-shadow:0 0 10px #08f8}
+#hr{right:28px;bottom:24px;text-align:right}
+#sl i{display:inline-block;width:18px;height:3px;margin-left:4px;background:#ffc46a33}
+#sl i.o{background:#ffc46a99}
+#sl i.c{background:#fff;box-shadow:0 0 8px #fa0}
+#ht{left:28px;top:22px}
+#ky{color:#fe5}
+#mm{right:22px;top:22px;border:1px solid #ffc46a33;background:#0006;border-radius:50%}
+#ms{left:0;right:0;top:17%;text-align:center;font-size:14px;color:#fff}
+#bo{left:25%;right:25%;top:60px;height:5px;background:#f002;border:1px solid #f446}
+#bb{height:100%;background:#f43;box-shadow:0 0 12px #f00}
+#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;background:radial-gradient(#0006,#000c);cursor:pointer}
+h1{font-size:min(10.5vw,140px);font-weight:200;letter-spacing:.22em;margin-right:-.22em;line-height:1;background:linear-gradient(#fff 20%,#ffb23a 55%,#b22 90%);-webkit-background-clip:text;background-clip:text;color:#0000;filter:drop-shadow(0 0 28px #f608)}
+h2{font-size:34px;font-weight:300;letter-spacing:.3em;color:#fff}
+p{max-width:90vw}
+.d{opacity:.6;font-size:11px;line-height:2}
+.g{animation:g 1.4s infinite;color:#fff;font-size:15px}
+@keyframes g{50%{opacity:.25}}
+input{font:inherit;color:#fff;background:#0008;border:1px solid #ffc46a66;padding:6px 10px;width:150px;text-align:center;letter-spacing:.2em;text-transform:uppercase;outline:0}
+.u{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.k{width:230px;padding:22px 16px;border:1px solid #ffc46a55;background:#000a;transition:.15s}
+.k:hover{background:#ffb23a22;border-color:#ffc46a;transform:translateY(-4px)}
+.k em{display:block;font-style:normal;font-size:17px;color:#fff;margin:8px 0}
+.k span{opacity:.7;text-transform:none;letter-spacing:.04em;font-weight:400}
+a{color:#fff;border:1px solid #ffc46a66;padding:8px 14px;margin:0 6px;display:inline-block}
+a:hover{background:#ffb23a33}
+</style><canvas id=c></canvas><div id=h><i id=x></i><div id=hl><div><small>Health</small><b id=hp></b></div><div><small>Armour</small><b id=ar></b></div></div><div id=hr><small id=wn></small><b id=am></b><div id=sl></div></div><div id=ht><span id=fl></span> <span id=ky></span></div><canvas id=mm width=150 height=150></canvas><div id=ms></div><div id=bo><div id=bb></div></div></div><div id=o></div><script>/*JS*/</script>
