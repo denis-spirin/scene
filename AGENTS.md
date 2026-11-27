@@ -67,6 +67,8 @@ npm test                  # node --test test/*.test.mjs
 - No pointer lock in headless. Drive the game through `window.D`.
 - Read WebGL pixels only in a `requestAnimationFrame` callback of the same frame.
 - `package.json` needs `"type": "module"`.
+- WSL: Windows programs are not in `PATH`. Open a file in the Windows browser with
+  `/mnt/c/Windows/explorer.exe "$(wslpath -w <file>)"` (exit code 1 is normal).
 
 ## Pitfalls
 - GLSL minifier strips white space only: never `a - -b`; one line for each `#define`.
