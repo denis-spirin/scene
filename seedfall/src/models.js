@@ -61,7 +61,7 @@ const eye = (p, x, y, z, r, g) => B(1, p, x, y, z, r, r, r, E, 19, g);
 
 // muzzle positions in the root frame (enemy) and in the camera frame (weapon)
 export const MUZ = [0, [.36, 1.29, -.56], [.1, -.18, -.27], 0, [0, 2.59, -.2]];
-export const WMUZ = [[.134, -.147, -.54], [.1, -.175, -.89], [.11, -.19, -.93], [.14, -.21, -.88]];
+export const WMUZ = [[.136, -.151, -.517], [.107, -.179, -.827], [.117, -.193, -.864], [.147, -.21, -.821]];
 
 // Enemy. type: 0 crawler, 1 gunner, 2 drone, 3 brute, 4 boss.
 // M: root frame at the feet (drone: at the body centre). e: { t: time s, w: walk phase rad, a: attack 0..1 (1 = just fired),
@@ -303,7 +303,7 @@ const WP = [[.15, -.18, -.36, .05, .25], [.15, -.2, -.42, .1, .35], [.16, -.2, -
 export function weapon(type, M, k, b, t) {
   PASS = 1; TINT = WT;
   const p = WP[type], g = J(M, p[0] + cos(b) * .008, p[1] + abs(sin(b)) * .012 + k * .02, p[2] + k * p[3], k * p[4], .1);
-  Z = 1.15; gun(type, g, k, t);
+  Z = 1; gun(type, g, k, t);
   PASS = 0; Z = 1;
 }
 

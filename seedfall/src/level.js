@@ -20,7 +20,7 @@ export const THEMES = [
   { w: [BRICK, CONC, BRICK], f: [PLATE, TILE], c: CEIL, cw: CONC, cf: PLATE, t: TRIM, l: [1, .62, .3], fog: [.035, .022, .015], amb: [.05, .042, .04] },
   { w: [PANEL, TECH, PANEL], f: [TILE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: TRIM, l: [.6, .85, 1], fog: [.012, .022, .035], amb: [.035, .045, .06] },
   { w: [STONE, BRICK, RUST], f: [STONE, GRATE], c: STONE, cw: STONE, cf: STONE, t: RUST, l: [.55, 1, .5], fog: [.012, .028, .014], amb: [.035, .05, .035] },
-  { w: [TECH, RUST, PANEL], f: [GRATE, PLATE], c: CEIL, cw: RUST, cf: GRATE, t: HAZ, l: [1, .3, .32], fog: [.035, .01, .014], amb: [.055, .035, .04] },
+  { w: [TECH, PANEL, TECH], f: [GRATE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: RUST, l: [1, .5, .4], fog: [.035, .01, .014], amb: [.055, .035, .04] },
 ];
 
 // Dynamic level data
@@ -316,6 +316,13 @@ function build(R, floor) {
     }
     add('a1', r0);
   }
-  L.syaw = Math.atan2(r0.dr[0].x - L.sx, L.sz - r0.dr[0].z);
+  // start direction: the longest open view
+  let far = 0;
+  for (let a = 0; a < 16; a++) {
+    const an = a * .3927, dx = Math.sin(an), dz = -Math.cos(an);
+    let d = 0;
+    for (; d < 40; d += .5) { const i = (L.sz + dz * d | 0) * W + (L.sx + dx * d | 0); if (F[i] >= C[i] || F[i] > r0.y + .9) break; }
+    if (d > far) { far = d; L.syaw = an; }
+  }
   return 1;
 }

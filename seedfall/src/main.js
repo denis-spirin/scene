@@ -90,7 +90,7 @@ function loop(now) {
   draw(t, G.st == 1 ? dt : 0);
   if (DEBUG) D.draw(t);
   R.render(t);
-  if (G.st) { hud(); if (fr % 6 == 0) minimap(); }
+  if (G.st) { hud(); if (fr % 6 == 0 || DEBUG) minimap(); }
   // resolution follows the frame time
   acc += dt;
   if (++fr % 40 == 0 && !DEBUG) {

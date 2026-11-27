@@ -121,6 +121,24 @@ export function buildMesh() {
       if (d == 1) box(cx - w, y0, z + 1 - t, cx + w, y1, z + 1, th.t, .9, 16 | 4 | 8);
       if (d == 3) box(cx - w, y0, z, cx + w, y1, z + t, th.t, .9, 32 | 4 | 8);
     };
+    // skirting and cornice along the walls, base and cap on the pillars
+    const edge = (x, z, d) => {
+      const i = at(x, z);
+      if (F[at(x + DX[d], z + DZ[d])] < 90) return;
+      for (const [a, b, w, sk] of [[y0, y0 + .16, .06, 8], [y1 - .13, y1, .13, 4]]) {
+        if (sk == 8 && (F[i] != y0 || RR[i])) continue;
+        if (d == 0) box(x + 1 - w, a, z, x + 1, b, z + 1, th.t, .85, sk | 1 | 16 | 32);
+        if (d == 2) box(x, a, z, x + w, b, z + 1, th.t, .85, sk | 2 | 16 | 32);
+        if (d == 1) box(x, a, z + 1 - w, x + 1, b, z + 1, th.t, .85, sk | 16 | 1 | 2);
+        if (d == 3) box(x, a, z, x + 1, b, z + w, th.t, .85, sk | 32 | 1 | 2);
+      }
+    };
+    for (let x = r.x; x < r.x1; x++) { edge(x, r.z, 3); edge(x, r.z1 - 1, 1); }
+    for (let z = r.z; z < r.z1; z++) { edge(r.x, z, 2); edge(r.x1 - 1, z, 0); }
+    for (let z = r.z; z < r.z1; z++) for (let x = r.x; x < r.x1; x++) {
+      const i = z * W + x;
+      if (F[i] >= C[i]) { box(x - .1, y0, z - .1, x + 1.1, y0 + .3, z + 1.1, TRIM, .85, 8); box(x - .1, y1 - .3, z - .1, x + 1.1, y1, z + 1.1, TRIM, .75, 4); }
+    }
     for (let x = r.x + 2; x < r.x1 - 1; x += 3) { pil(x, r.z, 3); pil(x, r.z1 - 1, 1); }
     for (let z = r.z + 2; z < r.z1 - 1; z += 3) { pil(r.x, z, 2); pil(r.x1 - 1, z, 0); }
     // ceiling beams across the short axis
@@ -152,6 +170,11 @@ export function buildMesh() {
     const y = C[i] - .32;
     if (F[i + 1] > 90) { pipe(x + .8, y, z, 1, 1, .1, RUST); pipe(x + .86, y - .24, z, 1, 1, .05, GUN); }
     if (F[i + W] > 90) { pipe(x, y, z + .8, 0, 1, .1, RUST); pipe(x, y - .24, z + .86, 0, 1, .05, GUN); }
+    // light strips in the west and north walls
+    if ((x + z) % 3 == 0) {
+      if (F[i - 1] > 90) box(x, F[i] + 1.2, z + .15, x + .03, F[i] + 1.3, z + .85, LAMP, 1, 2);
+      if (F[i - W] > 90) box(x + .15, F[i] + 1.2, z, x + .85, F[i] + 1.3, z + .03, LAMP, 1, 32);
+    }
   }
   // rooms: screens on the walls
   for (const r of L.rooms) {

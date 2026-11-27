@@ -140,7 +140,7 @@ void M(vec2 u) {
     t = til(u, vec2(4, 3), .5); a = S(.0, .006, t.x - .0015); f = t.zw - .5;
     b = dm(length((abs(f) - .44) / vec2(4, 3)) * 160.);
     h = a * .004 + b * .002 + S(.0, -.03, box(f, vec2(.34))) * .003;
-    pnt(u, vec3(.5) * (.9 + .2 * t.y), (1. - a) * .2 - .1);
+    pnt(u, vec3(.36) * (.9 + .2 * t.y), (1. - a) * .2 - .1);
     c *= .6 + .4 * a; mt *= .9; r -= .1;
     break;
   case 13: // gun metal

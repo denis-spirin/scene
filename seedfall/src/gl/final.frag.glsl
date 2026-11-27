@@ -35,7 +35,7 @@ void main() {
     c += uAC[i] * w * w * (atan((T - tp) / h) + atan(tp / h)) / h * .011;
   }
   c *= uX.y * (1. - r2 * 1.15);
-  c = mix(c, uFl.rgb, uFl.a * (.35 + r2 * 2.6));
+  c = mix(c, uFl.rgb, uFl.a * (.06 + r2 * 2.8));
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   c = pow(max(c, 0.), vec3(.4545));
   c += (fract(sin(dot(gl_FragCoord.xy + uX.x * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .028;

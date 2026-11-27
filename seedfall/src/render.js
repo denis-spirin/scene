@@ -265,10 +265,18 @@ export function render(t) {
   gl.bindVertexArray(lvVao); gl.drawArrays(gl.TRIANGLES, 0, lvN);
   setMain(pI, VP, t); drawInst(0);
   // view model: own projection, in front of everything
+  // The head lamp (slot 0) must not light the weapon: replace it with a key light above and left of the camera.
+  DL.set([cam.x + V[1] * .5 - V[0] * .4 + V[2] * .2, cam.y + V[5] * .5 - V[4] * .4 + V[6] * .2, cam.z + V[9] * .5 - V[8] * .4 + V[10] * .2, 3]); DC.set([.5, .46, .42]);
+  gl.uniform4fv(pI.uDL, DL); gl.uniform3fv(pI.uDC, DC);
   gl.depthRange(0, .08); gl.uniformMatrix4fv(pI.uVP, false, VP2); drawInst(1); gl.depthRange(0, 1);
   // particles
   if (pn) {
-    gl.useProgram(pP.p); gl.uniformMatrix4fv(pP.uVP, false, VP); gl.uniform3f(pP.uCam, cam.x, cam.y, cam.z);
+    // scene depth for soft particles
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sc.f);
+    gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(FB, ms.f);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(T2, sc.d);
+    gl.useProgram(pP.p); gl.uniform1i(pP.uD, 5); gl.uniform2f(pP.uRes, 1 / rw, 1 / rh); gl.uniformMatrix4fv(pP.uVP, false, VP); gl.uniform3f(pP.uCam, cam.x, cam.y, cam.z);
     gl.uniform3f(pP.uR, V[0], V[4], V[8]); gl.uniform3f(pP.uU, V[1], V[5], V[9]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pdata, 0, pn * 12);

@@ -4,7 +4,7 @@ import { W, F, C, FL } from './level.js';
 
 const $ = (i) => document.getElementById(i);
 const mm = $('mm').getContext('2d');
-const T = (i, v) => { const e = $(i); if (e.textContent != v) e.textContent = v; return e; };
+const T = (i, v) => { const e = $(i); if (e.textContent !== '' + v) e.textContent = v; return e; };
 let sl = '';
 
 export function hud() {
@@ -14,7 +14,7 @@ export function hud() {
   T('wn', WN[pl.w]);
   T('fl', 'Floor ' + G.floor);
   T('ky', pl.key ? '◆ Key' : '');
-  T('ms', G.msg).style.opacity = Math.min(1, Math.max(0, G.mt));
+  T('ms', G.msg).style.opacity = G.st == 1 ? Math.min(1, Math.max(0, G.mt)) : 0;
   $('x').className = G.hit > 0 ? 'q' : '';
   const dm = $('dm').style;
   dm.opacity = Math.max(0, G.dd); dm.transform = `rotate(${Math.atan2(G.dx - pl.x, pl.z - G.dz) - pl.yaw}rad)`;

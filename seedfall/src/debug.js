@@ -93,7 +93,7 @@ export function debugInit(api) {
     },
     // Model viewer. kind: 'e' enemy, 'w' weapon, 'p' pickup, 'o' other prop. st: state overrides, st.yaw: view angle,
     // st.d: distance, st.anim: 1 = animate with time
-    show: (kind, type, st = {}) => { D.swatch(-1); D.tp(8, 1.5, 9); view = { kind, type, st }; },
+    show: (kind, type, st = {}) => { D.swatch(-1); D.tp(8, 1.5, kind == 'e' ? 13 : 9); view = { kind, type, st }; },
     draw: (t) => {
       fr++;
       if (!view) return;

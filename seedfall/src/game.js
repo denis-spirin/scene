@@ -24,7 +24,7 @@ const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 
 export const AMAX = [0, 40, 240, 24];
 // hp, speed, radius, height, damage, attack range, cooldown
 const ET = [[26, 5, .4, .7, 7, 1.3, .8], [60, 2.6, .4, 1.8, 8, 16, 1.6], [26, 4, .35, .7, 4, 13, 2.3], [220, 2.3, .6, 2.2, 22, 1.9, 1.3], [1500, 2, 1.3, 3.5, 12, 60, 2.4]];
-const ECOL = [[.95, .6, .32], [.5, .66, .95], [.95, .85, .4], [.85, .32, .26], [.5, .5, .56]];
+const ECOL = [[1, .5, .14], [.25, .5, 1], [1, .82, .15], [.9, .14, .1], [.5, .5, .6]];
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
 export const UP = [
@@ -141,7 +141,7 @@ function ray(ox, oy, oz, dx, dy, dz, mx, noEnt) {
 function damage(d, x, z) {
   if (G.god || G.st != 1) return;
   const a = min(pl.ar, d * .6); pl.ar -= a; pl.hp -= d - a;
-  pl.hurt = 1; G.shake = max(G.shake, .5); sfx(9);
+  pl.hurt = max(pl.hurt, min(1, .3 + d / 25)); G.shake = max(G.shake, min(.6, d / 20)); sfx(9);
   if (x != null) { G.dx = x; G.dz = z; G.dd = 1; }
   if (pl.hp <= 0) { pl.hp = 0; G.st = 3; sfx(22); }
 }
@@ -427,8 +427,8 @@ export function update(dt) {
 // ---------- draw
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
-  R.light(c.x, c.y, c.z, 7, .42, .38, .34, 2);
-  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .45] : [.55, 1, .7, G.pf * .25];
+  R.light(c.x - fx * .4, c.y + .5, c.z - fz * .4, 6.5, .28, .25, .22, 2);
+  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .4] : [.55, 1, .7, G.pf * .25];
   // dust in the air near the camera, sparks from broken lights
   if (dt) {
     const k = L.th.l;
