@@ -62,7 +62,7 @@ export function debugInit(api) {
       if (!bot || G.st != 1) return;
       // target: key, then exit (boss floors: the boss, then the exit)
       // target: the objective of the floor (key, power cell, hive, boss), then the exit
-      const tg = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP);
+      const tg = G.ar && GM.ents.find((e) => e.ar) || (GM.exitOpen() ? GM.exitP : G.boss && G.boss.im && GM.ents.find((o) => o.tp == 14) || G.boss || GM.picks.find((p) => p.t == 'key' || p.t == 'cell') || GM.ents.find((e) => e.tp == 10) || GM.exitP);
       if ((bt -= dt) < 0) { bt = .4; flood((tg.z | 0) * W + (tg.x | 0), BD); }
       const ci = (pl.z | 0) * W + (pl.x | 0);
       let mx = tg.x - pl.x, mz = tg.z - pl.z;
@@ -74,7 +74,7 @@ export function debugInit(api) {
       const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
       // aim at the nearest enemy that sees the player
       let e = 0, bd = 40;
-      for (const o of GM.ents) { const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (o.los && d < bd) { bd = d; e = o; } }
+      for (const o of GM.ents) { const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (o.los && d < bd && !o.im) { bd = d; e = o; } }
       if (e) {
         const h = AI.ET[e.tp][3] * .6;
         pl.yaw = Math.atan2(e.x - pl.x, pl.z - e.z); pl.pitch = Math.atan2(e.y + h - pl.y - 1.6, bd);
