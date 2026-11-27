@@ -1,5 +1,5 @@
 // Builds the static level mesh from the cell grid. Vertex: x,y,z, nx,ny,nz, material, ao.
-import { W, F, C, RR, RD, FM, CM, WM, SM, FL, RM, DX, DZ, L, ef, TRIM, LAMP, HAZ, RUST } from './level.js';
+import { W, F, C, RR, RD, FM, CM, WM, SM, FL, RM, DX, DZ, L, ef, TRIM, LAMP, HAZ, RUST, SCREEN, GUN } from './level.js';
 
 let v;
 const AOF = [.45, .62, .82, 1];
@@ -22,6 +22,14 @@ export function box(x0, y0, z0, x1, y1, z1, m, ao = 1, skip = 0) {
   if (!(skip & 8)) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, M(3), ao, ao, ao, ao);
   if (!(skip & 16)) quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, M(4), ao * .8, ao * .8, ao, ao);
   if (!(skip & 32)) quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], 0, 0, -1, M(5), ao * .8, ao * .8, ao, ao);
+}
+
+// Pipe with 8 flat sides. ax 0: along x, 1: along z
+function pipe(x, y, z, ax, len, r, m) {
+  for (let i = 0; i < 8; i++) {
+    const a = i * .7854, b = a + .7854, n = a + .3927, p = (q, t) => ax ? [x + Math.cos(q) * r, y + Math.sin(q) * r, z + t] : [x + t, y + Math.sin(q) * r, z + Math.cos(q) * r];
+    quad(p(a, 0), p(b, 0), p(b, len), p(a, len), ax ? Math.cos(n) : 0, Math.sin(n), ax ? 0 : Math.cos(n), m, .9, .9, .9, .9);
+  }
 }
 
 const at = (x, z) => x < 0 || z < 0 || x >= W || z >= W ? -1 : z * W + x;
@@ -136,6 +144,27 @@ export function buildMesh() {
         box(d.x - 1, y0 + h, za, d.x + 1, y0 + h + f, zb, HAZ, 1, 1 | 2 | (s == 1 ? 16 : 32));
       }
     }
+  }
+  // corridors: pipes below the ceiling along the east and south walls
+  for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) {
+    const i = z * W + x;
+    if (!(FL[i] & 4) || RR[i] || FL[i] & 1) continue;
+    const y = C[i] - .32;
+    if (F[i + 1] > 90) { pipe(x + .8, y, z, 1, 1, .1, RUST); pipe(x + .86, y - .24, z, 1, 1, .05, GUN); }
+    if (F[i + W] > 90) { pipe(x, y, z + .8, 0, 1, .1, RUST); pipe(x, y - .24, z + .86, 0, 1, .05, GUN); }
+  }
+  // rooms: screens on the walls
+  for (const r of L.rooms) {
+    const scr = (x, z, d) => {
+      const i = at(x, z), y = r.y + 1.15;
+      if (F[i] != r.y || RR[i] || FL[i] & 8 || F[at(x + DX[d], z + DZ[d])] < 90 || (x * 7 + z * 13 + r.i * 5) % 9) return;
+      if (d == 0) box(x + .94, y, z + .08, x + 1, y + .62, z + .92, [TRIM, SCREEN, TRIM, TRIM, TRIM, TRIM], 1, 1);
+      if (d == 2) box(x, y, z + .08, x + .06, y + .62, z + .92, [SCREEN, TRIM, TRIM, TRIM, TRIM, TRIM], 1, 2);
+      if (d == 1) box(x + .08, y, z + .94, x + .92, y + .62, z + 1, [TRIM, TRIM, TRIM, TRIM, TRIM, SCREEN], 1, 16);
+      if (d == 3) box(x + .08, y, z, x + .92, y + .62, z + .06, [TRIM, TRIM, TRIM, TRIM, SCREEN, TRIM], 1, 32);
+    };
+    for (let x = r.x; x < r.x1; x++) { scr(x, r.z, 3); scr(x, r.z1 - 1, 1); }
+    for (let z = r.z; z < r.z1; z++) { scr(r.x, z, 2); scr(r.x1 - 1, z, 0); }
   }
   // light fixtures
   for (const l of L.lights) if (!l.nofix) {

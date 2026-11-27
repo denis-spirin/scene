@@ -10,7 +10,7 @@ import { sfx, music, intensity, listener } from './audio.js';
 const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.random;
 
 // st: 0 title, 1 play, 2 upgrade, 3 dead, 4 pause
-export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0 };
+export const G = { seed: 1, floor: 1, st: 0, t: 0, time: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0, noise: 0, heat: 0, boss: 0, god: 0 };
 export const IN = { f: 0, s: 0, j: 0, fire: 0 };
 export const pl = {};
 export let ents = [], shots = [], picks = [], bars = [], exitP = 0;
@@ -142,6 +142,7 @@ function damage(d, x, z) {
   if (G.god || G.st != 1) return;
   const a = min(pl.ar, d * .6); pl.ar -= a; pl.hp -= d - a;
   pl.hurt = 1; G.shake = max(G.shake, .5); sfx(9);
+  if (x != null) { G.dx = x; G.dz = z; G.dd = 1; }
   if (pl.hp <= 0) { pl.hp = 0; G.st = 3; sfx(22); }
 }
 function wake(e, quiet) {
@@ -174,7 +175,7 @@ function explode(x, y, z, r, d, who) {
   sfx(4, x, y, z);
   const pd = hypot(pl.x - x, pl.y + .9 - y, pl.z - z);
   G.shake = max(G.shake, clamp(1.6 - pd / 9, 0, 1.2));
-  if (pd < r) { damage(d * (1 - pd / r) * (who == 1 ? .4 : who ? .7 : 1)); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
+  if (pd < r) { damage(d * (1 - pd / r) * (who == 1 ? .4 : who ? .7 : 1), x, z); pl.vx += (pl.x - x) / (pd + .5) * 6; pl.vz += (pl.z - z) / (pd + .5) * 6; pl.vy += 3; }
   if (who) for (const e of ents) { const T = ET[e.tp], q = max(0, hypot(e.x - x, e.y + T[3] / 2 - y, e.z - z) - T[2]); if (q < r) hurt(e, d * (1 - q / r), e.x, e.y + T[3] / 2, e.z); }
   for (const b of bars) if (b.hp > 0 && hypot(b.x - x, b.z - z) < r) { b.hp = 0; b.f = .1 + rnd() * .2; }
 }
@@ -231,7 +232,7 @@ function bolt(e, v, k, d, ang = 0, flat = 0) {
 // ---------- update
 export function update(dt) {
   G.t += dt; G.time += dt; G.fr++;
-  G.mt -= dt; G.hit -= dt; G.pf = max(0, G.pf - dt * 3); G.shake = max(0, G.shake - dt * 3.5);
+  G.mt -= dt; G.hit -= dt; G.dd -= dt * 1.2; G.pf = max(0, G.pf - dt * 3); G.shake = max(0, G.shake - dt * 3.5);
   const c = R.cam;
 
   // --- player movement
@@ -307,7 +308,7 @@ export function update(dt) {
     const side = e.s < .5 ? 1 : -1, touch = d < r + .3 + .15 && pl.y < e.y + h && pl.y + 1.75 > e.y;
     if (e.tp == 0) {
       const wv = sin(G.t * 3 + e.s * 9) * .5; mx += -mz * wv; mz += mx * wv;
-      if (d < T[5] && abs(pl.y - e.y) < 1.3 && e.cd <= 0) { damage(T[4]); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z); }
+      if (d < T[5] && abs(pl.y - e.y) < 1.3 && e.cd <= 0) { damage(T[4], e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z); }
       if (d < .9) sp = 0;
     } else if (e.tp == 1) {
       if (e.los && d < T[5]) {
@@ -324,9 +325,9 @@ export function update(dt) {
     } else if (e.tp == 3) {
       if (e.cht > 0) {
         e.cht -= dt; mx = e.cx; mz = e.cz; sp *= 3.8; face = 0;
-        if (touch) { damage(T[4]); pl.vx += e.cx * 11; pl.vz += e.cz * 11; pl.vy = 4; pl.gnd = 0; e.cht = 0; e.cd = 1.4; sfx(17, e.x, e.y, e.z, 1, .6); }
+        if (touch) { damage(T[4], e.x, e.z); pl.vx += e.cx * 11; pl.vz += e.cz * 11; pl.vy = 4; pl.gnd = 0; e.cht = 0; e.cd = 1.4; sfx(17, e.x, e.y, e.z, 1, .6); }
       } else if (e.los && d > 3.5 && d < 13 && e.cd <= 0) { e.cht = 1.1; e.cx = mx; e.cz = mz; e.a = 1; sfx(7, e.x, e.y, e.z, 1, .45); }
-      else if (d < T[5] && e.cd <= 0) { damage(T[4] * .7); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z, 1, .6); }
+      else if (d < T[5] && e.cd <= 0) { damage(T[4] * .7, e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z, 1, .6); }
       if (d < 1.2 && e.cht <= 0) sp = 0;
     } else {
       if (d < 7) sp = 0;
@@ -382,7 +383,7 @@ export function update(dt) {
       else {
         FX.burst(6, s.x, s.y, s.z, 4, .3, .05, col[0] * 3, col[1] * 3, col[2] * 3, 0, 8);
         FX.flash(s.x, s.y, s.z, 3.5, col[0] * 2, col[1] * 2, col[2] * 2, .12);
-        if (hitE) hurt(hitE, s.d, s.x, s.y, s.z); else if (hit == 2) damage(s.d); else sfx(5, s.x, s.y, s.z, .25);
+        if (hitE) hurt(hitE, s.d, s.x, s.y, s.z); else if (hit == 2) damage(s.d, s.x - s.vx, s.z - s.vz); else sfx(5, s.x, s.y, s.z, .25);
       }
     } else if (s.k & 1) FX.spawn(s.x, s.y, s.z, (rnd() - .5), (rnd() - .5), (rnd() - .5), .5, .16, .25, .22, .2, .4, -.5);
   }
@@ -427,7 +428,13 @@ export function update(dt) {
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
   R.light(c.x, c.y, c.z, 7, .42, .38, .34, 2);
-  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .7] : [.55, 1, .7, G.pf * .25];
+  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .45] : [.55, 1, .7, G.pf * .25];
+  // dust in the air near the camera, sparks from broken lights
+  if (dt) {
+    const k = L.th.l;
+    FX.spawn(c.x + rnd() * 16 - 8, c.y + rnd() * 3 - 1.6, c.z + rnd() * 16 - 8, rnd() * .2 - .1, rnd() * .1 - .05, rnd() * .2 - .1, 5, .012 + rnd() * .012, k[0] * .5, k[1] * .5, k[2] * .5, 0, -.01);
+    for (const l of L.lights) if (l.f && rnd() < dt * .4 && hypot(l.x - c.x, l.z - c.z) < 25) { FX.burst(7, l.x, l.y + .3, l.z, 3, 1.1, .035, 5, 3, 1, 0, 9); sfx(5, l.x, l.y, l.z, .5, 1.6); }
+  }
   for (const d of L.doors) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); MD.prop('door', M, t); }
   for (const e of ents) {
     const dx = e.x - c.x, dz = e.z - c.z;
@@ -459,7 +466,7 @@ export function draw(t, dt) {
     trs(M, M, 0, -pl.sw * .3, 0, -pl.sw * .5);
     MD.weapon(pl.w, M, pl.k, pl.bob, t);
     if (pl.k > .7) {
-      const q = MD.WMUZ[pl.w], k = SC[WP[pl.w][4] ? WP[pl.w][4] - 1 : 1], s = .1 + rnd() * .08;
+      const q = MD.WMUZ[pl.w], k = SC[WP[pl.w][4] ? WP[pl.w][4] - 1 : 1], s = .05 + rnd() * .05;
       scl(M2, trs(M2, M, q[0], q[1], q[2]), s, s, s * 2);
       R.inst(1, M2, k[0], k[1], k[2], 19, 0, .5, 1, 12, 1);
     }

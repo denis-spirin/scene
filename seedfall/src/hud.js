@@ -16,6 +16,8 @@ export function hud() {
   T('ky', pl.key ? '◆ Key' : '');
   T('ms', G.msg).style.opacity = Math.min(1, Math.max(0, G.mt));
   $('x').className = G.hit > 0 ? 'q' : '';
+  const dm = $('dm').style;
+  dm.opacity = Math.max(0, G.dd); dm.transform = `rotate(${Math.atan2(G.dx - pl.x, pl.z - G.dz) - pl.yaw}rad)`;
   $('bo').style.display = G.boss ? '' : 'none';
   if (G.boss) $('bb').style.width = G.boss.hp / G.boss.mh * 100 + '%';
   const s = pl.own.map((o, i) => `<i class=${i == pl.w ? 'c' : o ? 'o' : ''}></i>`).join('');

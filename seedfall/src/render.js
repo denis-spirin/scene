@@ -295,6 +295,6 @@ export function render(t) {
   const ty = Math.tan(cam.fov / 2), tx = ty * asp;
   gl.uniform1i(pF.uS, 0); gl.uniform1i(pF.uB, 1); gl.uniform1i(pF.uD, 2);
   gl.uniform3f(pF.uCam, cam.x, cam.y, cam.z); gl.uniform3f(pF.uRx, V[0] * tx, V[4] * tx, V[8] * tx); gl.uniform3f(pF.uRy, V[1] * ty, V[5] * ty, V[9] * ty); gl.uniform3f(pF.uRz, -V[2], -V[6], -V[10]);
-  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
+  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform2f(pF.uTn, tx, ty); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
