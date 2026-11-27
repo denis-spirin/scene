@@ -23,7 +23,7 @@ export const WN = ['PISTOL', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER'];
 const WP = [[.26, 15, 1, .008, 0, .012], [.85, 9, 10, .075, 0, .05], [.085, 12, 1, .018, 1, .006], [.9, 110, 1, 0, 2, .035]];
 export const AMAX = [0, 40, 240, 24];
 // hp, speed, radius, height, damage, attack range, cooldown
-const ET = [[30, 5, .4, .7, 9, 1.3, .7], [65, 2.6, .4, 1.8, 10, 16, 1.5], [28, 4, .35, .7, 5, 13, 2.2], [240, 2.3, .6, 2.2, 28, 1.9, 1.3], [1500, 2, 1.3, 3.5, 14, 60, 2.4]];
+const ET = [[26, 5, .4, .7, 7, 1.3, .8], [60, 2.6, .4, 1.8, 8, 16, 1.6], [26, 4, .35, .7, 4, 13, 2.3], [220, 2.3, .6, 2.2, 22, 1.9, 1.3], [1500, 2, 1.3, 3.5, 12, 60, 2.4]];
 const ECOL = [[.95, .6, .32], [.5, .66, .95], [.95, .85, .4], [.85, .32, .26], [.5, .5, .56]];
 const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1]];   // projectile colours
 
@@ -166,7 +166,7 @@ function hurt(e, d, x, y, z) {
     FX.boom(e.x, cy, e.z, T[2] * 2.2);
     FX.gib(e.tp == 4 ? 40 : 7 + T[2] * 8 | 0, e.x, cy, e.z, e.c);
     if (e.tp == 4) { G.boss = 0; G.shake = 2; say('OVERSEER DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5); }
-    else if (rnd() < .3) { const o = ['hp', 'ar', 'a1', 'a2', 'a3'].filter((t, i) => i < 2 || pl.own[i - 1]); picks.push({ t: o[rnd() * o.length | 0], x: e.x, y: ground(e.x, e.z, .2), z: e.z }); }
+    else if (rnd() < .35) { const o = ['hp', 'ar', 'a1', 'a2', 'a3'].filter((t, i) => i < 2 || pl.own[i - 1]); picks.push({ t: o[rnd() * o.length | 0], x: e.x, y: ground(e.x, e.z, .2), z: e.z }); }
   }
 }
 // who: 0 enemy rocket (hurts the player), 1 player rocket (hurts enemies, player less), 2 barrel (hurts all)

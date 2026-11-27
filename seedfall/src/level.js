@@ -305,12 +305,12 @@ function build(R, floor) {
     for (const r of live) {
       const area = r.w * r.h;
       if (r.i) {
-        let n = Math.round(area / 40 * (.7 + floor * .2) + R());
+        let n = Math.round(area / 48 * (.6 + floor * .16) + R() * .8);
         while (n-- > 0) {
           const q = R() * Math.min(floor + 1, 9);
           add('e' + (q < 1.6 ? 0 : q < 3 ? 1 : q < 4.2 ? 2 : q < 5.2 ? 3 : ri(0, 3)), r);
         }
-        for (let n = ri(0, 2); n--;) add(['hp', 'ar', 'a1', 'a2', 'a3', 'a1', 'a2', 'hp'][ri(0, 7)], r);
+        for (let n = ri(1, 2); n--;) add(['hp', 'ar', 'a1', 'a2', 'a3', 'hp', 'a2', 'hp'][ri(0, 7)], r);
       }
       for (let n = area > 60 ? ri(0, 3) : ri(0, 1); n--;) add('bar', r);
     }
