@@ -241,11 +241,11 @@ export function render(t) {
   DL.fill(0);
   for (let i = 0; i < 8 && i < dls.length; i++) { DL.set(dls[i].slice(0, 4), i * 4); DC.set(dls[i].slice(4, 7), i * 3); }
   // static light colours with flicker; the 8 lights nearest to the camera also glow in the air
-  const air = dls.slice(1);
+  const air = dls.filter((l) => !l[7]);   // no glow for the head lamp and for short flashes: near the camera they fill the screen
   L.lights.forEach((l, k) => {
     const f = l.f && Math.abs(Math.sin(Math.floor(t * 11) * 12.9898 + l.f) * 43758.5) % 1 < .32 ? .1 : 1, c = [l.col[0] * 5 * f, l.col[1] * 5 * f, l.col[2] * 5 * f];
     ld.set(c, (ML + k) * 4);
-    air.push([l.x, l.y, l.z, l.r * .6, ...c, 0]);
+    air.push([l.x, l.y, l.z, l.r * .5, ...c, 0]);
   });
   gl.bindTexture(T2, tLD); gl.texImage2D(T2, 0, gl.RGBA32F, ML, 2, 0, gl.RGBA, gl.FLOAT, ld);
   air.sort((a, b) => key(a) - key(b));

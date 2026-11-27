@@ -32,7 +32,7 @@ void main() {
   for (int i = 0; i < 8; i++) if (uAL[i].w > 0.) {
     vec3 q = uAL[i].xyz - uCam;
     float tp = dot(q, D), h = sqrt(max(dot(q, q) - tp * tp, .02)), w = max(1. - h * h / (uAL[i].w * uAL[i].w), 0.);
-    c += uAC[i] * w * w * (atan((T - tp) / h) + atan(tp / h)) / h * .011;
+    c += uAC[i] * w * w * (atan((T - tp) / h) + atan(tp / h)) / h * .009;
   }
   c *= uX.y * (1. - r2 * 1.15);
   c = mix(c, uFl.rgb, uFl.a * (.06 + r2 * 2.8));

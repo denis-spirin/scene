@@ -28,7 +28,7 @@ export function gib(n, x, y, z, c) {
 export function boom(x, y, z, r) {
   spawn(x, y, z, 0, 0, 0, .13, r * .8, 10, 7, 3.5, 0, -.01);
   burst(20, x, y, z, r * 2.4, .6, r * .24, 2.8, 1.3, .32, 0, -2);
-  burst(9, x, y, z, r * .9, 1.9, r * .45, .03, .028, .025, .7, -1);
+  burst(7, x, y, z, r * .9, 1.3, r * .4, .007, .0065, .006, .5, -1);
   burst(30, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
   flash(x, y, z, r * 2.4, 6, 3, 1, .4);
   const f = fh(x, z);
@@ -37,7 +37,7 @@ export function boom(x, y, z, r) {
 // wall impact
 export function hit(x, y, z, nx, ny, nz, r, g, b) {
   burst(5, x, y, z, 4, .3, .035, r, g, b, 0, 10);
-  spawn(x, y, z, nx, ny + .3, nz, .5, .12, .12, .11, .1, .35, -.3);
+  spawn(x, y, z, nx, ny + .3, nz, .5, .12, .02, .018, .016, .3, -.3);
   decal(x, y, z, nx, ny, nz, .05 + rnd() * .04);
   flash(x, y, z, 2, r * .3, g * .3, b * .3, .08);
 }

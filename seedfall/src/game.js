@@ -69,7 +69,7 @@ export function loadFloor() {
 
 function spawnEnemy(tp, x, y, z, st = 0) {
   const c = ECOL[tp].map((v) => v * (.8 + rnd() * .3));
-  const e = { tp, x, y: y + (tp == 2 ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: ET[tp][0] * (1 + (G.floor - 1) * .12), st, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c, vy: 0, gnd: 1, los: 0, lt: rnd() * .2, bc: 0, cht: 0, cx: 0, cz: 0, ph: 0, sp: .75, t: 0 };
+  const e = { tp, x, y: y + (tp == 2 ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: ET[tp][0] * (tp == 4 ? .5 + G.floor / 10 : 1 + (G.floor - 1) * .12), st, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c, vy: 0, gnd: 1, los: 0, lt: rnd() * .2, bc: 0, cht: 0, cx: 0, cz: 0, ph: 0, sp: .75, t: 0 };
   e.mh = e.hp;
   if (tp == 4) G.boss = e;
   ents.push(e);
@@ -387,7 +387,7 @@ export function update(dt) {
         FX.flash(s.x, s.y, s.z, 3.5, col[0] * 2, col[1] * 2, col[2] * 2, .12);
         if (hitE) hurt(hitE, s.d, s.x, s.y, s.z); else if (hit == 2) damage(s.d, s.x - s.vx, s.z - s.vz); else sfx(5, s.x, s.y, s.z, .25);
       }
-    } else if (s.k & 1) FX.spawn(s.x, s.y, s.z, (rnd() - .5), (rnd() - .5), (rnd() - .5), .5, .16, .25, .22, .2, .4, -.5);
+    } else if (s.k & 1) FX.spawn(s.x, s.y, s.z, (rnd() - .5), (rnd() - .5), (rnd() - .5), .5, .16, .02, .018, .016, .35, -.5);
   }
   shots = shots.filter((s) => s.l > 0);
   ents = ents.filter((e) => e.hp > 0);
