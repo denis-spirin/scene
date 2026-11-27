@@ -17,7 +17,7 @@ const { sin, cos, abs, min, max, hypot, sqrt, PI, ceil } = Math, rnd = Math.rand
 export const G = {
   seed: 1, floor: 1, st: 0, t: 0, time: 0, ft: 0, kills: 0, msg: '', mt: 0, shake: 0, hit: 0, crit: 0, kill: 0, dd: 0, dx: 0, dz: 0, pf: 0, fr: 0,
   noise: 0, heat: 0, boss: 0, bossName: '', god: 0, obj: '', prompt: '', combo: 1, ck: 0, ct: 0, score: 0, nums: [], rr: 25, up: 0, upn: 0,
-  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, cfg: { sens: .0022, fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1, nums: 1 },
+  endless: 0, hard: 0, stop: 0, alarm: 0, ar: 0, sn: 0, snt: 0, cfg: { fov: 1.25, vol: 1, mus: 1, inv: 0, shake: 1 },
 };
 export const IN = { f: 0, s: 0, j: 0, fire: 0, alt: 0, d: 0, c: 0, g: 0, m: 0, use: 0 };
 export const pl = {};

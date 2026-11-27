@@ -2,23 +2,23 @@ import { cv } from './gl.js';
 import * as R from './render.js';
 import * as AU from './audio.js';
 import { G, pl, IN, update, draw, newRun, setW, upChoices, take, reroll, endless } from './game.js';
-import { hud, show, minimap, accent, titleHTML, pauseHTML, endHTML, upHTML, setHTML, S, save, hash, fmt, time, UI, cfv } from './hud.js';
+import { hud, show, accent, titleHTML, pauseHTML, endHTML, upHTML, setHTML, S, save, fmt, time, UI, cfv } from './hud.js';
 import { L } from './level.js';
 import { debugInit } from './debug.js';
 
 // ---------- seed (in the URL hash)
-const rseed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 let seedS;
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 function setSeed(s) {
   // letters and digits only: the seed comes from the URL and goes into HTML
-  seedS = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || rseed();
+  seedS = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || Math.random().toString(36).slice(2, 8).toUpperCase();
   try { history.replaceState(0, '', '#' + seedS); } catch (e) { }
   G.seed = hash(seedS);
 }
 setSeed(location.hash.slice(1));
 
 // ---------- settings (G.cfg.fov: vertical fov in radians from the horizontal degrees at 16:9)
-const cf = Object.assign(G.cfg, { sens: .0022, ps: 1.5, fd: 104, vol: 1, mus: .8, inv: 0, shake: 1, dn: 1 });
+const cf = Object.assign(G.cfg, { ms: 2.2, ps: 1.5, fd: 104, vol: 1, mus: .8, inv: 0, shake: 1, dn: 1 });
 for (const k in cf) if (+S.c[k] === S.c[k]) cf[k] = S.c[k];   // stored values: numbers only
 function apply() {
   cf.fov = 2 * Math.atan(Math.tan(cf.fd * Math.PI / 360) * 9 / 16);
@@ -29,16 +29,18 @@ apply();
 
 // ---------- screens
 const O = document.getElementById('o');
-const lock = () => { if (!UI.pad) try { const p = cv.requestPointerLock(); p && p.catch && p.catch(() => { }); } catch (e) { } };
-const unlock = () => document.exitPointerLock && document.exitPointerLock();
-let choices, sub = 0, ja = 0;   // sub: settings panel open, ja: gamepad A still held from a menu
-const play = () => { G.st = 1; ja = 1; show(''); lock(); };
-function title() { G.st = sub = 0; newRun(); accent(); show(titleHTML(seedS), 0); }
-function start(fresh) { AU.audioInit(); if (fresh || G.time || G.st > 2) newRun(); play(); }
-function pause() { G.st = 4; K.m0 = K.m2 = 0; unlock(); show(pauseHTML(seedS)); document.querySelector('.m').focus(); }
+const lock = () => { if (!UI.pad) try { cv.requestPointerLock()?.catch(() => { }); } catch (e) { } };
+const unlock = () => document.exitPointerLock?.();
+let choices, sub = 0;   // sub: settings panel open
+const play = () => { G.st = 1; show(''); lock(); };
+// title ambience (stored until the audio starts)
+function title() { G.st = sub = 0; newRun(); accent(); AU.music(G.seed, 0, 3); show(titleHTML(seedS), 0); }
+// a run from the title keeps its level: start the floor music
+function start(fresh) { AU.audioInit(); fresh || G.time || G.st > 2 ? newRun() : AU.music(G.seed, G.floor, 0); play(); }
+function pause() { G.st = 4; K.m0 = K.m2 = 0; unlock(); show(pauseHTML(seedS)); O.querySelector('.m').focus(); }
 function back() { sub = 0; G.st == 4 ? show(pauseHTML(seedS)) : show(titleHTML(seedS), 0); }
 function choose(i) { take(i); if (G.st == 1) play(); else screens(); }
-const ups = () => show(upHTML(choices = upChoices()));
+const ups = () => show(upHTML(choices = upChoices()), 0);
 function screens() {      // called after update when the state changed
   if (G.st == 2) { unlock(); ups(); }
   if (G.st == 3 || G.st == 5) { unlock(); show(endHTML(seedS, record()), 0); }
@@ -49,36 +51,34 @@ function record() {
   const k = '_' + seedS + (G.hard ? '*' : ''), o = S.s[k] || [0, 0], nb = G.score > o[1];
   delete S.s[k]; S.s[k] = [Math.max(o[0], G.floor), Math.max(o[1], G.score | 0)];
   const ks = Object.keys(S.s);
-  if (ks.length > 20) delete S.s[ks.find((x) => x != k)];
+  if (ks.length > 20) delete S.s[ks[0]];   // the oldest (k is the last)
   S.b = Math.max(S.b, G.floor); S.w += G.st == 5 && !G.endless;
   save();
   return [S.s[k], nb];
 }
-O.onclick = (e) => {
-  const t = e.target, b = t.closest('[data-a]'), a = b && b.dataset.a;
-  if (a) AU.sfx(49);
-  if (a == 's') start();
-  else if (a == 'd') { setSeed('D' + new Date().toISOString().slice(0, 10).replace(/-/g, '')); start(1); }
-  else if (a == 'h') { G.hard ^= 1; title(); }
-  else if (a == 'o') { sub = 1; show(setHTML(), G.st == 4); }
-  else if (a == 'x') back();
-  else if (a == 't') { const k = b.dataset.k; cf[k] ^= 1; b.lastChild.textContent = cf[k] ? 'ON' : 'OFF'; apply(); }
-  else if (a == 'r') play();
-  else if (a == 'rs') start(1);
-  else if (a == 'q') title();
-  else if (a == 'rt') start();
-  else if (a == 'ns') { setSeed(); start(); }
-  else if (a == 'en') { endless(); play(); }
-  else if (a == 'rr') reroll() ? ups() : AU.sfx(23);
-  else if (a == 'k') choose(+b.dataset.i);
-  else if (a == 'cp') {
+// buttons: data-a -> action
+const ACT = {
+  s: () => start(),
+  d: () => { setSeed('D' + new Date().toISOString().slice(0, 10).replace(/-/g, '')); start(1); },
+  h: () => { G.hard ^= 1; title(); },
+  o: () => { sub = 1; show(setHTML(), G.st == 4); },
+  x: back, r: play, rs: () => start(1), q: title, rt: () => start(), ns: () => { setSeed(); start(); },
+  en: () => { endless(); play(); },
+  rr: () => reroll() ? ups() : AU.sfx(23),
+  k: (b) => choose(+b.dataset.i),
+  cp: (b) => {
     const s = `SEEDFALL #${seedS}${G.hard ? ' HARD' : ''} - floor ${G.floor} - ${time(G.time)} - ${G.kills} kills - ${fmt(G.score)} pts ${location.href}`;
     try { navigator.clipboard.writeText(s).then(() => b.textContent = 'COPIED', () => { }); } catch (e) { }
-  }
+  },
+};
+O.onclick = (e) => {
+  const t = e.target, b = t.closest('[data-a]');
+  if (b) { AU.sfx(49); ACT[b.dataset.a](b); }
   // the title starts on a click anywhere outside the controls
   else if (!G.st && !sub && !t.closest('label,.rc')) start();
 };
-O.oninput = (e) => { const t = e.target, k = t.dataset.k; if (k) { cf[k] = +t.value; t.nextSibling.textContent = cfv(k, cf[k]); apply(); } };
+// sliders and switches
+O.oninput = (e) => { const t = e.target, k = t.dataset.k; if (k) { cf[k] = t.type == 'checkbox' ? +t.checked : +t.value; t.nextSibling && (t.nextSibling.textContent = cfv(k, cf[k])); apply(); } };
 O.onchange = (e) => { const t = e.target; if (t.id == 'sd') { setSeed(t.value); newRun(); accent(); t.value = seedS; } };
 
 // ---------- keyboard and mouse
@@ -98,7 +98,7 @@ onkeydown = (e) => {
 onkeyup = (e) => K[e.code] = 0;
 onblur = () => { for (const k in K) K[k] = 0; };
 onmousemove = (e) => {
-  if (document.pointerLockElement && G.st == 1) { pl.yaw += e.movementX * cf.sens; pl.pitch -= e.movementY * cf.sens * (cf.inv ? -1 : 1); }
+  if (document.pointerLockElement && G.st == 1) { pl.yaw += e.movementX * cf.ms / 1e3; pl.pitch -= e.movementY * cf.ms / 1e3 * (cf.inv ? -1 : 1); }
 };
 onmousedown = (e) => { UI.pad = 0; if (document.pointerLockElement) K['m' + e.button] = 1; };
 onmouseup = (e) => K['m' + e.button] = 0;
@@ -125,22 +125,17 @@ function input(dt) {
   const B = p.buttons.map((b) => b.value > .35), A = p.axes, q = pb, ed = (i) => B[i] && !q[i];
   pb = B;
   if (B.some((b, i) => b && !q[i]) || A.slice(0, 4).some((v) => v * v > .25)) UI.pad = 1;
-  if (!B[0]) ja = 0;
   if (G.st == 1) {
     const [mx, my] = stick(A[0], A[1], 1), [lx, ly] = stick(A[2], A[3], 2.2);
     IN.f -= my; IN.s += mx;
     pl.yaw += lx * cf.ps * 3 * dt; pl.pitch -= ly * cf.ps * 2 * dt * (cf.inv ? -1 : 1);
-    IN.fire |= B[7]; IN.alt |= B[6]; IN.j |= B[0] && !ja; IN.d |= B[1]; IN.use |= B[2]; IN.g |= B[5]; IN.m |= B[4]; IN.c |= B[11];
+    IN.fire |= B[7]; IN.alt |= B[6]; IN.j |= B[0]; IN.d |= B[1]; IN.use |= B[2]; IN.g |= B[5]; IN.m |= B[4]; IN.c |= B[11];
     if (ed(3)) nextW(1);
     if (ed(9)) pause();
-    return;
   }
-  // menus: d-pad moves the focus (left/right change a slider), A presses, B or Start goes back
-  const Q = [...O.querySelectorAll('button,input')], a = document.activeElement, i = Q.indexOf(a), d = ed(13) || ed(15) ? 1 : ed(12) || ed(14) ? -1 : 0;
-  if (a.type == 'range' && (ed(14) || ed(15))) { a.value = +a.value + d * a.step; a.dispatchEvent(new Event('input', { bubbles: true })); }
-  else if (d) Q[i < 0 ? d > 0 ? 0 : Q.length - 1 : (i + d + Q.length) % Q.length].focus();
-  if (ed(0)) i < 0 ? Q[0].focus() : a.click();
-  if (ed(1) || ed(9)) sub ? back() : G.st == 4 ? play() : !G.st && ed(9) && start();
+  // upgrade screen: d-pad left, up, right take the cards; Start presses the main button of a screen
+  else if (G.st == 2) [14, 12, 15].map((b, i) => ed(b) && choose(choices[i]));
+  else if (ed(9)) { const m = O.querySelector('.m'); m && m.click(); }
 }
 
 // ---------- loop with dynamic resolution
@@ -161,13 +156,13 @@ function loop(now) {
   draw(t, G.st == 1 ? dt : 0);
   if (DEBUG) D.draw(t);
   R.render(t);
-  if (G.st) { hud(); if (fr % 4 == 0 || DEBUG) minimap(); }
+  if (G.st) hud(dt);
   // resolution follows the frame time
   acc += dt;
-  if (++fr % 40 == 0 && !DEBUG) {
-    const a = acc / 40; acc = 0;
-    if (a > .023 && scale > .55) { scale = Math.round(scale * 10 - 1) / 10; good = 0; size(); }
-    else if (a < .0175 && scale < .95 && ++good > 6) { scale = Math.round(scale * 10 + 1) / 10; good = 0; size(); }
-  } else if (fr % 40 == 0) acc = 0;
+  if (++fr % 40 == 0) {
+    const a = acc / 40, d = a > .023 ? -(scale > .55) : a < .0175 && scale < .95 && ++good > 6;
+    acc = 0;
+    if (d && !DEBUG) { scale = Math.round(scale * 10 + d) / 10; good = 0; size(); }
+  }
 }
 requestAnimationFrame(loop);
