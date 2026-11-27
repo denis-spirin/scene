@@ -220,7 +220,7 @@ function kill(e, k) {
   e.h = e.a = 0;
   FX.wreck(() => { trs(M, MD.ID, e.x, e.y, e.z, 0, -e.yaw, 0); MD.enemy(e.tp, M, e); }, e.x, cy, e.z);
   if (k == 3) pl.ar = min(100, pl.ar + (pl.mel > 1 ? 15 : 0));
-  if (!boss && !e.nr && e.tp != 10 && e.tp != 14) G.dead.push({ tp: e.tp, x: e.x, y: e.y, z: e.z, el: e.el, t: 25 });
+  if (!boss && !e.pa && e.tp != 14) G.dead.push({ tp: e.tp, x: e.x, y: e.y, z: e.z, el: e.el, t: G.t });
   if (e.nr) { }   // from a hive or rebuilt: no reward
   else if (scrap(e.x, cy, e.z, (boss ? 150 : e.mh / 20 + 1) * (.85 + G.combo * .15) * (pl.mag > 1 ? 1.5 : 1) * (G.mod == 3 ? 2 : 1)), k == 3 && rnd() < .35) drop(e.x, e.z, 'hp', 1);
   else if (rnd() < .28 * pl.luck) {
@@ -329,7 +329,7 @@ export function update(dt) {
     sfx(38); G.pf = 1; FX.ring(p.tx, p.ty + .1, p.tz, 2, .5, 1, 2);
   }
   for (const q of L.trg || []) if (hypot(q.x - pl.x, q.z - pl.z) < q.r) fire(q.id, q.msg);
-  G.dead = G.dead.filter((q) => (q.t -= dt) > 0);
+  G.dead = G.dead.filter((q) => G.t - q.t < 25);
   move(pl, pl.vx * dt, pl.vz * dt, .3, 1.75);
   const land = vert(pl, dt, .3, 1.75, G.mod == 1 ? 11 : 21);
   if (land > 6) { sfx(15, undefined, 0, 0, min(1, land / 12)); G.shake = max(G.shake, land / 25); pl.dip = min(.25, land / 50); }

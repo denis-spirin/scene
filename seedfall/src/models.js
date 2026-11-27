@@ -34,7 +34,7 @@ const { sin, cos, abs, max, min, PI, atan2, acos, hypot } = Math, H = PI / 2, TA
 export const setup = (pass = 0, tint = W, z = 1, n = 1e9) => { PASS = pass; TINT = tint; Z = z; N = n; };
 export const E = [1, .2, .04], O = [1, .42, .08], D = [.3, .3, .33], K = [.1, .1, .11], W = [1, 1, 1], L = [.62, .64, .68],
   C = [.15, .8, 1], R = [1, .12, .05], G = [.2, 1, .3], Y = [1, .75, .1], U = [.3, .5, 1];
-const V = [.7, .25, 1], A = [1, .6, .12], WB = [.7, .85, 1];
+const V = [.7, .25, 1], A = [1, .6, .12], WB = [.7, .85, 1], AC = [.5, 1, .1], MG = [1, .15, .75], RG = [.15, 1, .45];
 
 // Palette for packed parts: [colour, material, glow].
 const PAL = [[0], [D, 13], [K, 13], [W, 7], [W, 17], [D, 6], [E, 19, 5], [O, 19, 3], [L, 13], [C, 19, 2.5], [R, 19, 1.2]];
@@ -96,7 +96,7 @@ const ring = (p, n, y, o, f) => { for (let i = 0; i < n; i++) f(J(p, 0, y, 0, 0,
 
 // muzzle positions in the root frame (enemy)
 export const MUZ = [0, [.52, 1.4, -.55], [0, -.16, -.31], 0, [0, 2.1, -1.68], 0, [.2, 1.63, -.51], [0, 1.57, -1.44], [0, 1.29, -.43],
-  0, 0, [0, 0, -.92], [0, .92, -1.62], [0, 2.9, -.75], 0];
+  0, 0, [0, 1.53, -1.2], [0, .92, -1.62], [0, 2.9, -.75], 0, [0, .22, -.28], [.5, 1.26, -.36], [.84, 1.53, -1.27], [0, 1.75, -.55]];
 
 // Enemy. M: root frame at the feet (flying types: at the body centre). e: entity, fields (missing = 0):
 //   t time s, w walk phase rad, a attack 0..1 (1 = just fired), k telegraph charge 0..1, h hurt flash 0..1, s random 0..1,
@@ -575,7 +575,7 @@ export function enemy(type, M, e) {
   } else if (type == 10) {
     // hive: ribbed organic pod with pulsing glowing sacs (k rises before a crawler hatches), roots into the floor
     const u = .5 + .5 * sin(T * 2.5);
-    sig(G, 1.5 + u + k * 5);
+    sig(AC, 1.5 + u + k * 5);
     q(J(M, 0, .64, 0), /*@hive
 1 9 0  0 0 0  0 0 0  46 58 46
 1 9 1  14 -18 6  0 0 0  26 22 24
@@ -600,22 +600,26 @@ export function enemy(type, M, e) {
     ring(M, 3, 1.22, 0, (f) => P(3, f, 0, 0, -.1, -.3 - k * .6, 0, 0, .12, .22, .06, 0, 23));
     crown(M, 1.4, .3);
   } else if (type == 11) {
-    // WARDEN: hovering halo machine: armoured eye core, two counter-rotating rings, 3 emitter arms that converge with the charge
-    b = J(M, 0, sin(T * 1.1) * .08, 0, sin(T * .7) * .06, 0, sin(T * .9) * .05);
-    sig(WB, 3 + k * 5 + a * 4);
+    // WARDEN: hovering halo machine (1.8x scale, centred 1.5 m above e.y): armoured shell around a big eye with a white-hot
+    // core, two counter-rotating rings, 4 long emitter arms that swing forward and converge with the charge
+    Z *= 1.8;
+    b = J(M, 0, .85 + sin(T * 1.1) * .05, 0, sin(T * .7) * .06, 0, sin(T * .9) * .05);
+    sig(U, 1.2 + k * 3 + a * 3);
     q(b, /*@ward
 1 1 0  0 0 0  0 0 0  44 44 44
 1 0 0  0 8 4  -3 0 0  46 30 44
 1 0 0  0 -10 3  0 0 0  40 22 40
 2 3 0  0 -1 0  0 0 0  48 5 48
 0 0 1  22 0 2  0 0 0  4 26 26
-2 2 0  0 0 -20  16 0 0  28 8 28
-1 6 0  0 0 -22  0 0 0  17 17 8
+2 2 0  0 0 -18  16 0 0  32 10 32
+2 3 0  0 0 -23  16 0 0  27 2 27
+1 6 0  0 0 -22  0 0 0  22 22 10
 2 7 0  0 0 22  16 0 0  20 4 20
 3 1 0  0 -28 0  32 0 0  10 18 10
 1 6 0  0 -37 0  0 0 0  4 4 4
-*/'1SSSSSSTTT)S[WPSSVFT)SIVSSSP>PBSRSSSSX-X,jSUSSS,BB:SS?dSSD0DYSS=SSS990cSSjdSS<,<3S7StSS2:2YS.SSSS,,,', .03);
-    B(1, b, 0, 0, -.6, .12, .12, .05, W, 19, 4 + k * 6);
+*/'1SSSSSSTTT)S[WPSSVFT)SIVSSSP>PBSRSSSSX-X,jSUSSS,BB:SSAdSSH2HBSS<dSSC*CYSS=SSS>>2cSSjdSS<,<3S7StSS2:2YS.SSSS,,,', .03);
+    B(1, b, 0, 0, -.72, .1, .1, .05, W, 19, 6 + k * 8);
+    B(2, b, 0, 0, -.7, .26, .02, .26, K, 13);
     ring(J(b, 0, 0, 0, .35, T * .4), 10, 0, 0, (f, i) => {
       q(f, /*@wseg
 0 0 0  0 0 -36  0 0 0  17 3 5
@@ -629,11 +633,14 @@ export function enemy(type, M, e) {
 0 6 0  0 0 -37  0 0 0  6 2 1
 */'(SS,SSS4.,XSS.SSS.*)', .034));
     sig(WB, 3 + k * 8);
-    for (let i = 0; i < 3; i++) q(J(J(b, 0, 0, 0, 0, 0, PI + i * TAU / 3), 0, .72, -.1, -.15 - k * .35), /*@warm
-0 0 0  0 0 -12  0 0 0  7 7 25
-3 1 0  0 0 -31  -16 0 0  5 15 5
-1 6 0  0 0 -40  0 0 0  4 4 4
-*/'(SSGSSS//A3SS4CSS-7-YSS+SSS,,,', .024);
+    for (let i = 0; i < 4; i++) q(J(J(b, 0, 0, -.1, 0, 0, PI / 4 + i * H), 0, .55, 0, -.45 - k * .5 + sin(T * 1.4 + i) * .06), /*@warm
+1 1 0  0 0 0  0 0 0  10 10 10
+0 0 0  0 12 0  0 0 0  8 23 8
+0 0 0  0 15 3  0 0 0  10 14 5
+2 1 0  0 27 0  0 0 0  5 12 5
+3 1 0  0 36 0  0 0 0  8 9 8
+1 6 0  0 41 0  0 0 0  4 4 4
+*/'1SSSSSS222(S`SSSS0?0(ScVSSS26-2SoSSSS-4-3SxSSSS010YS}SSSS,,,', .03);
   } else if (type == 12) {
     // MATRIARCH: giant crawler queen: huge abdomen with glowing sacs, egg tubes, 8 heavy legs, mandibles; crouch (k) before a leap
     y = 1 - k * .45 + cos(w * 2) * .03;
@@ -643,7 +650,7 @@ export function enemy(type, M, e) {
       legTo(j, s * .5, r * .36 - .25, s * (1.55 + k * .2), r * .75 - .2 + fz, fy, y, 1, 1.45, 1, .17, 13);
     }
     b = J(M, 0, y, 0, k * .1 - a * .1, 0, sin(w) * .03);
-    sig(G, 1 + k * 2.5);
+    sig(AC, 1 + k * 2.5);
     q(b, /*@mat
 1 1 0  0 0 -8  0 0 0  26 18 30
 1 0 0  0 4 -9  0 0 0  24 12 26
@@ -724,6 +731,167 @@ export function enemy(type, M, e) {
 0 6 0  0 40 4  0 0 0  4 68 1
 */'(S|SSSSNy.0S|OSSS0s+XS|WSSS,m)', .02));
     B(1, M, 0, 2.9, 0, 1, 1 + sin(T * 5) * .04, 1, [1, .55, .45], 19, 2.5 + k * 4);
+  } else if (type == 15) {
+    // swarmer: wasp-shaped dart: striped abdomen, buzzing wings, magenta engine glow, red eye flare (k) before a dive;
+    // centred 0.2 m above e.y; nose down while it dives (e.vy)
+    b = J(M, 0, .2, 0, e.m == 4 ? Math.asin(max(-1, min(1, e.vy))) : sin(T * 3) * .12 - k * .3, 0, sin(T * 4.3) * .45);
+    sig(MG, 3 + (e.m == 4) * 4 + sin(T * 37) * .8);
+    q(b, /*@swarm
+1 0 0  0 0 -4  0 0 0  16 13 22
+1 0 0  0 2 14  3 0 0  13 12 24
+2 10 0  0 2 13  16 0 0  13 3 13
+2 2 0  0 2 26  16 0 0  8 5 8
+1 6 0  0 2 29  0 0 0  7 7 4
+1 2 0  0 2 -17  0 0 0  10 9 10
+3 1 0  0 -2 -25  -18 0 0  4 12 4
+0 2 1  4 9 22  0 0 6  1 8 7
+*/')SSOSSS85>)SUbVSS54@{SUadSS5+5:SUndSS0-0YSUqSSS//,9SUBSSS2123SQ:ASS,4,<W]jSSY)0/');
+    B(1, b, 0, .04, -.21, .06, .05, .04, R, 19, 1 + k * 9);
+    for (const s of [-1, 1]) P(0, b, s * .14, .07, -.02, 0, s * .2, s * (.25 + sin(T * 70) * .4), .24, .01, .09, MG, 19, 1.2);
+    crown(b, .12, .1);
+  } else if (type == 16) {
+    // seeker: hover sled with a missile pod on each shoulder and an amber targeting eye; the pods tilt up with the charge (k)
+    b = J(M, 0, .42 + sin(T * 2.2) * .04, 0, sin(T * 1.3) * .03, 0, sin(T * 1.7) * .03);
+    sig(A, 1.5 + sin(T * 9) * .3);
+    q(b, /*@sbase
+2 1 0  0 0 0  0 0 0  38 9 38
+2 0 0  0 6 0  0 0 0  32 4 32
+2 10 0  0 -4 0  0 0 0  39 2 39
+3 2 0  0 -9 0  32 0 0  26 10 26
+2 7 0  0 -14 0  0 0 0  18 1 18
+0 1 1  20 0 -10  0 0 0  6 8 10
+0 1 1  20 0 10  0 0 0  6 8 10
+2 2 0  0 22 0  0 0 0  9 30 9
+2 8 1  6 22 4  0 0 0  2 26 2
+*/'2SSSSSSN1N*SYSSSSH,H{SOSSSSO*O;SJStSSB2BcSESSSS:):4hSISSS.024hS^SSS.02:SjSSSS1F1oYjWSSS*B*', .02);
+    j = J(b, 0, .78, 0);
+    q(j, /*@storso
+0 0 0  0 0 0  0 0 0  24 16 18
+0 0 0  0 -2 -10  -4 0 0  22 14 3
+0 2 0  0 -9 0  0 0 0  20 3 16
+0 5 0  0 0 10  0 0 0  18 12 3
+0 1 0  0 4 0  0 0 0  40 6 10
+0 1 1  20 4 0  0 0 0  6 9 9
+*/'(SSSSSS@8:(SQIOSS>6+8SJSSSS<+8PSS^SSS:4+0SWSSSSP.24hWSSSS.11', .02);
+    sig(A, 3 + k * 6 + a * 3);
+    h = head(j, 0, .2, -.04, .8);
+    q(h, /*@shead
+1 1 0  0 4 0  0 0 0  16 13 16
+2 2 0  0 4 -7  16 0 0  12 6 12
+1 6 0  0 4 -10  0 0 0  9 9 5
+2 8 1  5 14 3  0 0 0  1 12 1
+*/'1SWSSSS858:SWLdSS4.4YSWISSS11-oXbVSSS)4)', .02);
+    crown(h, .3, .14);
+    sig(R, 1 + k * 7 + a * 4);
+    for (const s of [-1, 1]) q(J(j, s * .5, .06, .02, k * .7 - a * .2), /*@spod
+0 0 0  0 0 0  0 0 0  18 17 30
+0 2 0  0 0 -15  0 0 0  16 15 2
+3 6 1  5 4 -17  -16 0 0  4 6 4
+3 6 0  0 4 -17  -16 0 0  4 6 4
+3 6 1  5 -4 -17  -16 0 0  4 6 4
+3 6 0  0 -4 -17  -16 0 0  4 6 4
+0 10 0  0 9 4  0 0 0  16 1 14
+2 1 0  0 0 15  16 0 0  8 4 8
+*/'(SSSSSS:9F8SSDSSS87*`XWBCSS,.,[SWBCSS,.,`XOBCSS,.,[SOBCSS,.,yS]WSSS8)62SScdSS0,0', .02);
+  } else if (type == 17) {
+    // juggernaut: 3 tons of walking gun: short armoured legs, wide pauldrons, small sunken head, two twin-barrel arm cannons
+    // (barrel rings glow with k), a glowing power pack on the back (the weak point); e.sn: staggered
+    const sn = e.sn || 0;
+    p = w * 1.4; y = 1.05 + cos(p * 2) * .03 - sn * .12;
+    for (const s of [-1, 1]) {
+      const [fz, fy] = gait(p + (s > 0) * PI, .4, .16);
+      q(leg(M, s * .44, y, .05, fz + .05, fy + .13, .55, .55, 1, .23, 11), /*@jfoot
+0 1 0  0 -2 -3  0 0 0  14 6 22
+0 0 0  0 0 -10  -3 0 0  13 4 8
+*/'0SQPSSS6.>(SSIPSS5,0', .03);
+    }
+    b = J(M, 0, y, 0, -.08 + k * .05 - a * .06 - sn * .25, sin(p) * .06, sin(p) * .04);
+    sig(E, 3 + sin(T * 4) * .6 + a * 2 - sn * 2 * (sin(T * 17) > 0));
+    q(b, /*@jugg
+0 1 0  0 3 0  0 0 0  22 9 16
+2 2 0  0 10 0  0 0 0  16 8 14
+0 0 0  0 24 1  0 0 0  38 22 28
+0 0 0  0 22 -14  -4 0 0  32 17 3
+0 0 0  0 35 3  0 0 0  28 5 22
+0 0 1  25 33 1  0 0 -4  17 13 24
+0 10 1  25 40 1  0 0 -4  17 2 24
+0 1 0  0 36 -7  0 0 0  14 8 6
+0 1 0  0 26 18  0 0 0  26 22 12
+2 6 0  0 26 25  16 0 0  12 3 12
+2 2 0  0 26 24  16 0 0  16 2 16
+2 6 1  9 26 22  0 0 0  3 16 3
+0 5 1  14 26 19  0 0 0  2 18 10
+2 1 1  8 40 20  0 0 0  5 12 5
+*/'0SVSSSS>18:S^SSSS806(SlTSSSN>D(SjEOSSH9+(SwVSSSD->,muTSSO95@}m|TSSO9*@0SxLSSS60.0SnfSSSB>4ZSnmdSS4+4:SnldSS8*8_]njSSS+8+TbngSSS*:26[|hSSS-4-', .03);
+    h = head(b, 0, .98, -.3, .5);
+    q(h, /*@jhead
+0 0 0  0 0 0  0 0 0  11 8 11
+0 2 0  0 0 -6  0 0 0  10 4 2
+0 6 0  0 0 -7  0 0 0  8 1 1
+*/'(SSSSSS3038SSMSSS2,*XSSLSSS0))', .03);
+    crown(b, 1.25, .25);
+    sig(E, 1 + k * 8 + a * 6);
+    for (const s of [-1, 1]) {
+      const u = .35 - k * .15 + a * .25 - sn * .4;
+      j = J(b, s * .78, .9, .02, u);
+      q(j, /*@jarm
+1 1 0  0 0 0  0 0 0  10 10 10
+0 0 0  0 -8 0  0 0 0  10 16 10
+*/'1SSSSSS222(SKSSSS282', .03);
+      q(J(j, 0, -.42, 0, -u + sn * .3), /*@jgun
+0 1 0  0 0 -6  0 0 0  17 17 30
+0 0 0  0 7 -4  0 0 0  18 4 26
+2 2 1  4 -1 -27  16 0 0  7 22 7
+2 6 1  4 -1 -38  16 0 0  6 1 6
+2 1 0  0 -9 -2  0 0 16  10 12 10
+0 7 0  0 9 -4  0 0 0  10 1 16
+*/'0SSMSSS99F(SZOSSS:,B>WR8dSS/>/_WR-dSS.).2SJQSSd242aS]OSSS2)8', .03);
+    }
+  } else if (type == 18) {
+    // reanimator: thin tall technician on stilt legs: green chest vial, a turning halo of green nodes over the head,
+    // two long arms with glowing tool forks; k: channel (arms up to the wreck, halo fast and bright)
+    p = w * 2; y = .85 + cos(p * 2) * .02;
+    for (const s of [-1, 1]) {
+      const [fz, fy] = gait(p + (s > 0) * PI, .3, .1);
+      q(leg(M, s * .13, y, 0, fz, fy + .04, .44, .44, 1, .06, 5), /*@rfoot
+0 1 0  0 -1 -3  0 0 0  6 2 10
+*/'0SRPSSS.*2', .02);
+    }
+    b = J(M, 0, y, 0, -.05 - k * .1, sin(p) * .05, sin(p) * .04);
+    sig(RG, 2.5 + k * 4 + sin(T * 5) * .4);
+    q(b, /*@rean
+0 1 0  0 2 0  0 0 0  12 6 9
+2 2 0  0 14 0  0 0 0  4 20 4
+0 0 0  0 26 -1  0 0 0  16 15 11
+2 6 0  0 25 -7  0 0 0  5 10 5
+0 1 0  0 -6 6  3 0 0  13 26 2
+0 0 0  0 -5 -5  -3 0 0  10 22 2
+2 8 1  8 38 3  0 0 0  1 10 1
+0 1 0  0 26 7  0 0 0  12 12 6
+2 7 0  0 26 10  16 0 0  6 2 6
+1 1 1  9 31 0  0 0 0  6 6 6
+2 2 0  0 36 0  0 0 0  3 6 3
+*/'0SUSSSS4.1:SbSSSS,<,(SnRSSS873ZSmLSSS-2-0SMYVSS5B*(SNNPSS2>*o[zVSSS)2)0SnZSSS44.cSn^dSS.*.5]sSSSS...:SxSSSS+.+', .02);
+    h = head(b, 0, .8, 0, .7);
+    q(h, /*@rhead
+0 0 0  0 3 0  0 0 0  9 7 10
+1 6 0  0 3 -5  0 0 0  5 4 2
+2 8 1  5 10 2  0 0 -4  1 14 1
+*/'(SVSSSS1/2YSVNSSS-,*oX^USSO)6)', .02);
+    ring(J(h, 0, .27, .02, -.15), 8, 0, T * (1 + k * 6), (f) => P(1, f, 0, 0, -.2, 0, 0, 0, .05, .05, .05, RG, 19, 3 + k * 6));
+    crown(h, .4, .12);
+    for (const s of [-1, 1]) {
+      j = J(b, s * .19, .62, 0, sin(p + s) * .15 + k * 2.1, 0, s * (.15 - k * .1));
+      q(j, /*@rarm
+0 1 0  0 -9 0  0 0 0  4 18 4
+*/'0SJSSSS,:,', .02);
+      q(J(j, 0, -.36, 0, -.4 + k * .3), /*@rtool
+0 0 0  0 -8 0  0 0 0  5 16 5
+1 1 0  0 0 0  0 0 0  5 5 5
+3 2 1  2 -19 0  32 0 0  2 6 2
+1 6 0  0 -21 0  0 0 0  4 4 4
+*/'(SKSSSS-8-1SSSSSS---?U@StSS*.*YS>SSSS,,,', .02);
+    }
   } else {
     // pylon: shield generator: tripod base, column, floating crystal emitter; dims with its health
     const g = (1.5 + sin(T * 4) * .3) * (.2 + .8 * hp);

@@ -16,8 +16,9 @@ export const AT = [0, 1, 2, 3, 4, 2];          // ammo type of each weapon
 export const AMAX = [0, 40, 240, 24, 20];      // by ammo type: shells, cells, rockets, slugs
 // cooldown, damage, pellets, spread, camera kick, alt cooldown, alt ammo cost
 const WP = [[.26, 16, 1, .006, .012, 0, 0], [.85, 9, 10, .075, .05, 1.3, 2], [.085, 12, 1, .018, .006, 1.5, 15], [.9, 110, 1, 0, .035, .7, 1], [1.2, 100, 1, 0, .06, 0, 0], [.07, 8, 1, 0, .002, 2, 25]];
-// Projectile kinds (colour): 0 pulse bolt, 1 rocket, 2 enemy bolt, 3 enemy rocket, 4 grenade, 5 plasma orb, 6 mortar shell, 7 acid
-export const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1], [.6, .8, .2], [.5, .7, 1], [1, .45, .1], [.4, 1, .2]];
+// Projectile kinds (colour): 0 pulse bolt, 1 rocket, 2 enemy bolt, 3 enemy rocket, 4 grenade, 5 plasma orb, 6 mortar shell, 7 acid,
+// 8 homing missile
+export const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1], [.6, .8, .2], [.5, .7, 1], [1, .45, .1], [.4, 1, .2], [1, .22, .3]];
 // Shot: x,y,z, vx,vy,vz, k kind, o 1 = from an enemy, d damage, l life, g gravity, r blast radius, b bounces, p pool [radius, life, damage]
 export let shots = [], mines = [];
 let fx, fy, fz, rx, rz, ux, uy, uz, mx, my, mz, pm = 0, pg = 0;
@@ -219,7 +220,8 @@ export function projectiles(dt) {
     s.vy -= (s.g || 0) * dt;
     if (s.hm) {
       // homing: turn the velocity towards the player, at most hm radians in each second
-      const v = hypot(s.vx, s.vy, s.vz), tx = pl.x - s.x, ty = pl.y + 1 - s.y, tz = pl.z - s.z, tl = hypot(tx, ty, tz) || 1, k = min(1, s.hm * dt * 1.5);
+      const v = hypot(s.vx, s.vy, s.vz), tx = pl.x - s.x, ty = pl.y + 1 - s.y, tz = pl.z - s.z, tl = hypot(tx, ty, tz) || 1,
+        a = Math.acos(clamp((s.vx * tx + s.vy * ty + s.vz * tz) / v / tl, -1, 1)), k = a > 1e-3 ? min(1, s.hm * dt / a) : 0;
       s.vx += (tx / tl * v - s.vx) * k; s.vy += (ty / tl * v - s.vy) * k; s.vz += (tz / tl * v - s.vz) * k;
       const w = v / (hypot(s.vx, s.vy, s.vz) || 1); s.vx *= w; s.vy *= w; s.vz *= w;
     }

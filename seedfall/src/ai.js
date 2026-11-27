@@ -1,18 +1,23 @@
 // Enemies: type table, spawn, behaviour, telegraphs, drawing.
 // Toolkit (one set of mechanisms for all types):
 //   wind()  telegraphed attack: e.k rises 0..1 for w seconds, then the type's act(n) fires (optionally a burst of c shots)
-//   e.m     mode with timer e.mt: 1 leap, 2 charge, 3 stunned, 6 beam sweep, 7 armour open; e.ut: side step / retreat timer
+//   e.m     mode with timer e.mt: 1 leap, 2 charge, 3 stunned, 4 dive (swarmer), 6 beam sweep, 7 armour open;
+//           e.ut: side step / retreat timer (direction e.ux, e.uz)
 //   nav()   flow field until there is a free straight walk line (e.wl); keep() range keeping and strafing
 //   leap(), shoot(), ring(), lob() (arc shot with a ground ring), seg() (beam/hitscan against the player)
 //   warp() telegraphed spawn (core list tele), wave() shock rings on the ground
-// Core shot fields used: g gravity, r blast radius, p [radius, life, damage] burning pool at the impact (k 6 fire, 7 acid)
+// Core shot fields used: g gravity, r blast radius, p [radius, life, damage] burning pool at the impact (k 6 fire, 7 acid),
+//   hm homing turn rate (rad/s; the player can shoot these down), k 8 homing missile
+// Core lists used: tele (telegraphed spawns), G.dead [{ tp, x, y, z, el, t }] wrecks of the last 25 s (reanimator).
+// Entity fields added here: dm dormant (no waking until the core clears it), sx stagger lock time (juggernaut),
+//   wr wreck target (reanimator), ms muzzle side (-1 mirrors MUZ), dv dive done (swarmer), rt re-plan timer
 import { W, FL, L, ch, fh } from './level.js';
 import * as R from './render.js';
 import * as MD from './models.js';
 import * as FX from './fx.js';
 import { m4, trs } from './math.js';
 import { sfx } from './audio.js';
-import { G, pl, ents, shots, tele, PD, ray, los, move, vert, blk, ground, damage, explode } from './game.js';
+import { G, pl, ents, shots, tele, PD, ray, los, move, vert, blk, ground, damage, explode, drop } from './game.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, sqrt, PI } = Math, rnd = Math.random;
 const M = m4();
@@ -30,24 +35,30 @@ export const ET = [
   [65, 2, .45, 1.6, 18, 26, 4.2, 0],       // 8 mortar
   [40, 5, .4, 1.5, 16, 6, 2.5, .3],        // 9 stalker
   [160, 0, .7, 1.2, 0, 30, 5, 0],          // 10 hive
-  [1700, 3, 1.3, 2.6, 15, 40, 1.4, 1],     // 11 WARDEN
+  [1700, 3, 1.8, 3, 15, 40, 1.4, 1],       // 11 WARDEN (the model is centred at y + 1.5)
   [2600, 3.2, 1.4, 1.8, 20, 40, 1.5, 0],   // 12 MATRIARCH
-  [2600, 0, 1.8, 4, 9, 60, 1.6, 0],        // 13 THE CORE (damage: laser arm)
-  [100, 0, .5, 2, 0, 0, 1, 0]];            // 14 pylon
+  [2600, 0, 1.8, 4, 6, 60, 1.6, 0],        // 13 THE CORE (damage: laser arm)
+  [100, 0, .5, 2, 0, 0, 1, 0],             // 14 pylon
+  [14, 7, .25, .4, 5, 10, 3.2, .3],        // 15 swarmer (range: dive start; the model is centred at y + .2)
+  [90, 2.4, .5, 1.7, 16, 32, 3.5, 0],      // 16 seeker
+  [600, 1.8, .8, 2.6, 10, 26, 2.6, .2],    // 17 juggernaut
+  [70, 3.2, .4, 1.6, 0, 14, 4, 0]];        // 18 reanimator (range: rebuild)
 export const isBoss = (tp) => tp == 4 || tp > 10 && tp < 14;
-const FLY = (tp) => tp == 2 || tp == 11;
+const FLY = (tp) => tp == 2 || tp == 11 || tp == 15;
 const PH = { 4: [.75, .5, .25], 11: [.5], 12: [.5], 13: [.66, .33] };   // boss phase thresholds (hp fraction)
 const NAME = { 4: 'OVERSEER', 11: 'WARDEN', 12: 'MATRIARCH', 13: 'THE CORE' };
 const ADDS = [[0, 0, 0, 1], [2, 2, 1, 6], [5, 5, 9, 7, 1]];         // waves of THE CORE by phase
-const ECOL = 'f82 48f fd2 e21 889 f52 5cf c3e ab5 556 8e5 8bf da5 f33 69f';   // body tint of each type (hex digits r g b)
+const ECOL = 'f82 48f fd2 e21 889 f52 5cf c3e ab5 556 8e5 8bf da5 f33 69f 535 dc9 b64 445';   // body tint of each type (hex digits r g b)
 const FIRE = [1, .42, .08], ACID = [.35, 1, .12];
+const GC = { 0: [2.5, .8, .2], 15: [3, .15, .3], 16: [3, 1.2, .15], 18: [.3, 2.5, .9] };   // telegraph glow colour by type
 let waves = [];   // shock rings { x, y, z, r, v, m (max radius), d, h (hit done) }
-let e, T, d, dx, dz, mx, mz, sp, face, dt, hzT = 0, lv;
+let e, T, d, dx, dz, mx, mz, sp, face, dt, hzT = 0, lv, dv = 0, dv0 = 0;   // dv: swarmers that dive now (last frame: dv0)
 
 // el: elite affix (0 none, 1 volatile, 2 shielded, 3 swift). Elites: 1.25x size (e.sz; e.r, e.hh = radius, height), 2.2x hp.
 export function spawnEnemy(tp, x, y, z, st = 0, el = 0) {
+  // hp: +8 % for each floor; endless mode: bosses +25 % for each loop of 12 floors
   const T = ET[tp], s = el ? 1.25 : 1;
-  const o = { tp, x, y: y + (FLY(tp) ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: T[0] * (1 + (G.floor - 1) * .08) * (el ? 2.2 : 1), st, el, sl: 0, bn: 0, sh: 0, k: 0, sc: 0, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c: [0, 1, 2].map((j) => parseInt(ECOL[tp * 4 + j], 16) / 15 * (.8 + rnd() * .3)), vy: 0, gnd: 1, lt: rnd() * .2, sz: s, r: T[2] * s, hh: T[3] * s, sd: 1, ft: 0, bp: 0, ph: 0, ac: 0, cl: +(tp == 9), im: tp == 11, sg: 0, aa: 0, wv: 6 };
+  const o = { tp, x, y: y + (FLY(tp) ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: T[0] * (1 + (G.floor - 1) * .08) * (el ? 2.2 : 1) * (isBoss(tp) ? 1 + .25 * ((G.floor - 1) / 12 | 0) : 1), st, el, sl: 0, bn: 0, sh: 0, k: 0, sc: 0, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c: [0, 1, 2].map((j) => parseInt(ECOL[tp * 4 + j], 16) / 15 * (.8 + rnd() * .3)), vy: 0, gnd: 1, lt: rnd() * .2, sz: s, r: T[2] * s, hh: T[3] * s, sd: 1, ft: 0, bp: 0, ph: 0, ac: 0, cl: +(tp == 9), im: tp == 11, sg: 0, aa: 0, wv: 6 };
   o.mh = o.hp;
   if (!FLY(tp) && blk(o.x, o.y, o.z, o.r, o.hh)) for (let k = 0; k < 8; k++) {
     const a = k * PI / 4, nx = x + cos(a) * .25, nz = z + sin(a) * .25;
@@ -64,7 +75,7 @@ export function spawnEnemy(tp, x, y, z, st = 0, el = 0) {
 }
 
 export function wake(o, quiet) {
-  if (o.st) return;
+  if (o.st || o.dm) return;
   o.st = 1; o.cd = .3 + rnd() * .7;
   if (!quiet) {
     sfx(isBoss(o.tp) ? 21 : 7, o.x, o.y, o.z, .7, 1.2);
@@ -78,8 +89,10 @@ const hgt = () => pl.y < e.y + e.hh * .8 && pl.y + 1.75 > e.y;
 const touch = (x) => d < e.r + .3 + x && hgt();
 const front = (c) => (sin(e.yaw) * dx - cos(e.yaw) * dz) / d > c;
 const busy = () => e.wu > 0 || e.nb > 0 || e.m;
+// keep the gap to the player (not during a leap, a charge or a dive)
+const gap = () => e.m != 1 && e.m != 2 && e.m != 4 && hgt();
 const ready = () => e.cd <= 0 && !busy(), can = () => ready() && e.los && d < T[5];
-const fix = (o) => !ET[o.tp][1] || isBoss(o.tp) || o.m == 1;
+const fix = (o) => !ET[o.tp][1] || isBoss(o.tp) || o.m == 1 || o.tp == 17;
 const cnt = (tp, pa) => ents.filter((o) => o.hp > 0 && o.tp == tp && (!pa || o.pa == pa)).length;   // alive of type tp (from parent pa)
 const snd = (i, v = 1, r = 1) => sfx(i, e.x, e.y + 1, e.z, v, r);
 const dmg = (v) => damage(v, e.x, e.z), shake = (v) => G.shake = max(G.shake, v);
@@ -93,8 +106,8 @@ function wind(n, w, rate = 1, c = 1, s = 26, rr = 0) {
 }
 // muzzle in world space
 function muz(o) {
-  const q = MD.MUZ[o.tp] || [0, .5, 0], s = o.sz, c = cos(o.yaw), n = sin(o.yaw);
-  return [o.x + (c * q[0] - n * q[2]) * s, o.y + q[1] * s, o.z + (n * q[0] + c * q[2]) * s];
+  const q = MD.MUZ[o.tp] || [0, .5, 0], s = o.sz, c = cos(o.yaw), n = sin(o.yaw), x = q[0] * (o.ms || 1);
+  return [o.x + (c * x - n * q[2]) * s, o.y + q[1] * s, o.z + (n * x + c * q[2]) * s];
 }
 // bolt from the muzzle to the player (leads half of the player motion); ang: turn in xz; flat: horizontal ring bolt in direction ang;
 // b: blast radius (rockets)
@@ -156,16 +169,19 @@ function clear() {
   }
   return 1;
 }
-// path finding: the flow field PD (walk distance to the player), sampled one body size ahead in 8 directions
-function nav() {
+// path finding: the flow field PD (walk distance to the player), sampled one body size ahead in 8 directions;
+// f = 1: away from the player (up the field: around corners, out of sight)
+function nav(f) {
   const p = PD[cell(e.x, e.z)], l = max(1, e.r + .6);
-  if (e.wl || p < 0) return;
+  if (!f && e.wl || p < 0) return;
   let b = p;
   for (let a = 0; a < 6.28; a += PI / 4) {
     const ux = cos(a), uz = sin(a), q = PD[cell(e.x + ux * l, e.z + uz * l)];
-    if (q >= 0 && q < b && PD[cell(e.x + ux * .7, e.z + uz * .7)] >= 0) { b = q; mx = ux; mz = uz; }
+    if (q >= 0 && (f ? q > b : q < b) && PD[cell(e.x + ux * .7, e.z + uz * .7)] >= 0) { b = q; mx = ux; mz = uz; }
   }
 }
+// side step or retreat for t seconds in direction (x, z)
+const dodge = (t, x, z) => Object.assign(e, { ut: t, ux: x, uz: z });
 // keep the distance lo..hi: path to the player, back off, or strafe (side changes every 1.5..3.5 s)
 function keep(lo, hi) {
   if (!e.los || d > hi) nav();
@@ -180,6 +196,14 @@ function hover(a, b) {
 function bomb() {
   const a = e.yaw + PI + rnd() - .5, x = e.x + sin(a) * (e.r + .8), z = e.z - cos(a) * (e.r + .8);
   if (!blk(x, e.y, z, .35, .7)) spawnEnemy(5, x, e.y, z, 1);
+}
+// boss phase change: 2 health packs on free floor beside the boss (else on room points)
+function packs() {
+  for (let q = 0, n = 0; q < 8 && n < 2; q++) {
+    const a = e.yaw + q * PI / 4 + PI / 2, x = e.x + sin(a) * (e.r + 1.2), z = e.z - cos(a) * (e.r + 1.2), g = ground(x, z, .3);
+    if (!blk(x, g, z, .3, 1) && abs(g - ground(e.x, e.z, .3)) < 1) { drop(x, z, 'hp'); n++; }
+    else if (q == 7) for (; n < 2; n++) { const p = spot(); p && drop(p.x, p.z, 'hp'); }
+  }
 }
 function adds() { if (ents.length < 10) for (const tp of ADDS[min(e.ph, 2)]) { const p = spot(); p && warp(tp, p); } }
 const blast = (o) => explode(o.x, o.y + .4, o.z, 3.3, o.tp == 5 ? 40 : 30, 2);
@@ -217,12 +241,12 @@ const BH = [
     if (!e.los || d > 11) nav(); else sp *= d > 6 ? .4 : 0;
     if (ready()) ++e.ac % 2 ? wind(0, .6, 1.5, e.ph > 1 ? 2 : 1, 26, 3) : wind(1, .8, 1.1);
   },
-  // 5 bomber: rolls at the player, beeps faster; 0.5 s fuse at 1.6 m, then explodes (also when killed)
+  // 5 bomber: rolls at the player, beeps faster; 0.7 s fuse at 1.6 m, then explodes (also when killed)
   () => {
     nav();
     if ((e.bp -= dt) < 0) { e.bp = max(.08, min(.7, d / 10)); snd(36, .6, 1.6 - e.bp); e.k = 1; }
     else if (!e.wu) e.k = max(0, e.k - dt * 6);
-    if (!e.wu && touch(1)) wind(0, .5, 2, 1, 36);
+    if (!e.wu && touch(1)) wind(0, .7, 2, 1, 36);
   },
   // 6 shieldbearer: front shield, turns slowly; advances to 5-7 m, 0.45 s charge, then 3 bolts
   () => {
@@ -250,7 +274,7 @@ const BH = [
   },
   // 10 hive: pulses 0.9 s, then a crawler (every 5 s, at most 4 alive)
   () => { if (ready() && cnt(0, e) < 4 && e.sc < 6) wind(0, .9, .6); },
-  // 11 WARDEN: flying; immune while its pylons live (12 s vulnerable, then new pylons); beam sweeps, bolt fans, drones
+  // 11 WARDEN: flying; immune while its pylons live (8 s vulnerable, then new pylons); beam sweeps, bolt fans, drones
   () => {
     e.im = cnt(14) > 0;
     if (!e.im && e.vt > 0 && (e.vt -= dt) <= 0) for (const p of e.pts.slice(0, 3)) warp(14, p);
@@ -267,7 +291,7 @@ const BH = [
         else c < 2 || cnt(2) > 1 ? wind(1, .5, 2, e.ph + 1) : wind(2, .9, 1.2, 1, 21);
       }
     }
-    hover(2.4, 0);
+    hover(2, 0);
   },
   // 12 MATRIARCH: leap with a landing ring and a shock ring, then 1.2 s stagger (double damage); acid spit (pools), lays bombers;
   // half damage unless staggered; faster below 50 %
@@ -295,6 +319,69 @@ const BH = [
   },
   // 14 pylon: static shield generator
   () => { },
+  // 15 swarmer: a cloud that weaves around the player (orbit 4-7 m, erratic height); 0.3 s red eye flare, then a dive at
+  // 2.1x speed with a light homing, one bite, and a loop away (also after a miss); at most 3 dive at the same time
+  () => {
+    if (e.m == 4) {
+      const ux = dx, uy = pl.y + 1.1 - e.y - .2, uz = dz, l = hypot(ux, uy, uz) || 1, s = min(1, dt * 1.6);
+      e.vx += (ux / l - e.vx) * s; e.vy += (uy / l - e.vy) * s; e.vz += (uz / l - e.vz) * s;
+      const n = hypot(e.vx, e.vy, e.vz) || 1, h = hypot(e.vx, e.vz) / n;
+      mx = e.vx; mz = e.vz; face = 0; sp *= 2.1 * h;
+      e.y = max(ground(e.x, e.z, .2) + .2, min(ch(e.x, e.z) - .6, e.y + e.vy / n * T[1] * 2.1 * dt));
+      if (l < .75) { dmg(T[4]); snd(17, .6, 1.8); e.m = 0; }
+      dv++;
+      return;
+    }
+    if (e.dv) { e.dv = 0; dodge(.7 + rnd() * .4, -dx / d - dz / d * e.sd, -dz / d + dx / d * e.sd); }
+    if (e.wu > 0) dv++;
+    if (d > 10 || !e.los) nav();
+    else { const a = e.s * 6.28 + G.t * (.6 + e.s * .5) * e.sd, r = 4 + 3 * e.s; mx = pl.x + sin(a) * r - e.x; mz = pl.z - cos(a) * r - e.z; }
+    const w = sin(G.t * 4.3 + e.s * 40) * .9, t = mx;
+    mx -= mz * w; mz += t * w;
+    hover(.6, pl.y + 1.2 + sin(G.t * 1.7 + e.s * 20) * 1.1 + (e.ut > 0) * 2.5);
+    if (can() && dv0 < 3 && !(e.ut > 0)) { wind(0, .3, 2.6, 1, 36); dv++; }
+  },
+  // 16 seeker: hover sled; keeps 14-24 m and long sight lines; 0.5 s launcher raise with a rising whine, then 2 homing
+  // missiles (9 m/s, 1.6 rad/s turn): outrun them around a corner, side step late, or shoot them down
+  () => { keep(14, 24); if (can()) wind(0, .5, 2.4, 2, 34); },
+  // 17 juggernaut: walks at the player and never backs off; 0.6 s spin-up, then 3 fans of 5 bolts that sweep the front,
+  // or (every third attack) 0.8 s, then a slow plasma ball (blast 3 m, burning pool 3 s). No knock back.
+  // Armour (hit): front half damage (not blasts, lance), back pack double; a blast or a melee hit staggers it 0.8 s
+  () => {
+    e.kx = e.kz = 0;
+    if (!e.los || d > 7) nav(); else sp = 0;
+    if (can()) ++e.ac % 3 ? (wind(0, .6, 1.2, 3, 26), e.sd = -e.sd) : wind(1, .8, .6, 1, 26);
+  },
+  // 18 reanimator: support, never attacks; stays 10-18 m away behind another machine, out of the player's sight;
+  // the strongest wreck (G.dead) within 14 m in its sight: 1.5 s channel (arms up, green beam), then the machine is rebuilt
+  // (teleport-in, no reward); a hit breaks the channel (hit)
+  () => {
+    if (e.wu > 0) {
+      face = 0; mx = e.gx - e.x; mz = e.gz - e.z;
+      if (rnd() < dt * 40) FX.spawn(e.gx + rnd() - .5, e.gy, e.gz + rnd() - .5, 0, 1 + rnd() * 2, 0, .7, .06 + rnd() * .06, .3, 2.5, .9);
+      return;
+    }
+    if (!((e.rt -= dt) > 0)) {
+      e.rt = .4 + rnd() * .2; e.wr = e.al = 0;
+      // the strongest wreck in range and in sight (no hives, pylons, reanimators)
+      let b = 0, c = 1e9;
+      for (const w of G.dead || []) {
+        const v = ET[w.tp][0];
+        if (v > b && w.tp != 10 && w.tp != 14 && w.tp != 18 && hypot(w.x - e.x, w.z - e.z) < T[5] && los(e.x, e.y + 1.4, e.z, w.x, w.y + .5, w.z)) { b = v; e.wr = w; }
+      }
+      for (const o of ents) { const q = hypot(o.x - e.x, o.z - e.z); if (o.st && o.hp > 0 && o.tp != 18 && !isBoss(o.tp) && q < c) { c = q; e.al = o; } }
+    }
+    const o = e.al;
+    if (o && o.hp > 0) {
+      // the spot 3.5 m behind the nearest machine (as seen by the player), at least 10 m from the player
+      const ux = o.x - pl.x, uz = o.z - pl.z, l = hypot(ux, uz) || 1, s = max(l + 3.5, 10) / l;
+      mx = pl.x + ux * s - e.x; mz = pl.z + uz * s - e.z;
+      if (hypot(mx, mz) < 1) sp = 0;
+    } else if (e.los && d < 18) nav(1);
+    else if (d < 22) sp = 0;
+    else nav();
+    if (ready() && e.wr) { const w = e.wr; wind(0, 1.5, .75, 1, 26); e.gx = w.x; e.gy = w.y; e.gz = w.z; }
+  },
 ];
 const AC = [
   (n) => n ? e.cd = 1 + rnd() * .6 : leap(pl.x + dx / d * .8, pl.z + dz / d * .8, .42, 4.6),
@@ -305,9 +392,9 @@ const AC = [
     else if (!n) { e.m = 2; e.mt = 1.3; e.cx = dx / d; e.cz = dz / d; }
   },
   (n) => {
-    if (n == -2) { e.im = 1; e.vt = 10; for (let q = 0; q < 3 + e.ph; q++) { const p = spot(); p && warp(0, p); } }
+    if (n == -2) { e.im = 1; e.vt = 10; for (let q = 0; q < 2 + e.ph; q++) { const p = spot(); p && warp(0, p); } }
     else if (!n) { ring(16 + e.ph * 2, 12, T[4]); snd(16, 1, .6); }
-    else if (n == 1) { for (let q = -1; q < 2 + (e.ph > 2); q++) shoot(14, 3, 20, q * .2, 0, 3); snd(3); }
+    else if (n == 1) { for (let q = 0; q < 2; q++) shoot(14, 3, 14, q * .4 - .2, 0, 3); snd(3); }
     e.cd = 1.7 - e.ph * .25;
   },
   (n) => n || (e.hp = 0, blast(e)),
@@ -343,11 +430,40 @@ const AC = [
     if (n == -2) { wave(9, 16, 15); adds(); }
     else if (!n) {
       if (e.nb == 2) { e.m = 7; e.mt = 4; }
-      ring(20, 10, 8); snd(16, 1, .5);
+      ring(20, 10, 6); snd(16, 1, .5);
       e.cd = 9 - e.ph;
     }
   },
   () => { },
+  (n) => {
+    const uy = pl.y + 1.1 - e.y - .2, l = hypot(d, uy);
+    n || (Object.assign(e, { m: 4, mt: .9, dv: 1, vx: dx / l, vy: uy / l, vz: dz / l }), snd(44, .4, 1.9));
+  },
+  // two missiles from the left and the right pod: launched up and outwards, then they turn to the player
+  (n) => {
+    if (n) return;
+    const s = e.nb & 1 ? 1 : -1, v = 9 * (G.hard ? 1.15 : 1), fx = sin(e.yaw), fz = -cos(e.yaw);
+    e.ms = s;
+    const [x, y, z] = muz(e), ux = fx * .5 + fz * s * .55, uz = fz * .5 - fx * s * .55, l = hypot(ux, .7, uz);
+    shots.push({ x, y, z, vx: ux / l * v, vy: .7 / l * v, vz: uz / l * v, k: 8, o: 1, d: T[4], l: 6, r: 1.5, hm: 1.6 });
+    FX.flash(x, y, z, 4, 2.5, .6, .2, .1); FX.burst(6, x, y, z, 3, .5, .12, .1, .1, .1, .6, -.5, 0, 1);
+    snd(3, .7, 1.4);
+  },
+  // fan of 5 bolts (2 from the left cannon, 3 from the right); the 3 fans of a burst sweep across the front; plasma ball
+  (n) => {
+    if (n) { e.ms = 1; shoot(8, 6, 28, 0, 0, 3); shots[shots.length - 1].p = [2, 3, 5]; snd(37, 1, .6); shake(.3); return; }
+    for (let q = -2; q < 3; q++) { e.ms = q < 0 ? -1 : 1; shoot(16, 2, T[4], q * .13 + (1 - e.nb) * .16 * e.sd); }
+    snd(16, 1, .55);
+  },
+  // rebuild the wreck (when no other reanimator took it)
+  (n) => {
+    const w = e.wr, i = (G.dead || []).indexOf(w);
+    if (n || i < 0) return;
+    G.dead.splice(i, 1);
+    tele.push({ x: w.x, y: w.y, z: w.z, n: w.tp, el: w.el, t: 1.2, nr: 1 });
+    FX.flash(w.x, w.y + 1, w.z, 6, .5, 3, 1, .3); snd(38, 1, 1.3);
+    e.cd = 4;
+  },
 ];
 
 // Hook: called by the core for each hit on enemy o, before the damage is applied. Returns the damage that goes through.
@@ -355,7 +471,19 @@ const AC = [
 export function hit(o, v, x, y, z, k, dx, dz) {
   if (o.tp == 13 && o.m != 7) v *= .2;
   if (o.tp == 12 && o.m != 3) v *= .5;
-  if (o.m == 3 || o.tp == 5 && k == 2) v *= o.m == 3 ? 2 : 3;   // stunned brute; bombers are volatile (chain reactions)
+  if (o.m == 3 && o.tp != 17 || o.tp == 5 && k == 2) v *= o.m == 3 ? 2 : 3;   // stunned brute; bombers are volatile (chain reactions)
+  if (o.tp == 17) {
+    // juggernaut: f = 1 when the shot travels along its facing (hits the back pack)
+    const f = (dx * sin(o.yaw) - dz * cos(o.yaw)) / (hypot(dx, dz) || 1);
+    if (f > .4) { v *= 2; FX.flash(x, y, z, 2, 2.5, .8, .2, .08); }
+    else if (f < -.2 && k != 2 && k != 5) { v *= .5; sfx(5, x, y, z, .4, .7); }
+    if ((k == 2 || k == 3) && G.t > (o.sx || 0)) {
+      Object.assign(o, { m: 3, mt: .8, sx: G.t + 2.5, wu: 0, nb: 0, k: 0, cd: max(o.cd, 1) });
+      sfx(15, x, y, z, 1, .5); FX.burst(10, o.x, o.y + 2, o.z, 4, .5, .05, 3, 2, 1, 0, 10);
+    }
+  }
+  // reanimator: a hit breaks the channel
+  if (o.tp == 18 && o.wu > 0) { o.wu = o.k = 0; o.cd = 1.5; sfx(33, x, y, z, .8, 1.4); FX.burst(12, x, y, z, 5, .4, .05, .3, 2.5, .8, 0, 6); }
   if (o.tp == 9) o.cl *= .3;
   // shields: immune (boss with pylons / adds), the shieldbearer's front shield stops hitscan, pulse and lance from the front,
   // an elite overshield stops all
@@ -385,6 +513,7 @@ export function enemies(step) {
     return w.r < w.m;
   });
   let heat = 0;
+  dv0 = dv; dv = 0;
   for (let i = 0; i < ents.length; i++) {
     e = ents[i]; T = ET[e.tp];
     if (e.hp <= 0) continue;
@@ -397,18 +526,22 @@ export function enemies(step) {
     if ((e.lt -= dt) < 0) {
       e.lt = .12 + rnd() * .06;
       e.los = d < 45 && los(e.x, e.y + h * .8, e.z, pl.x, pl.y + 1.1, pl.z);
-      e.wl = e.los && (fly || d < 30 && clear());
+      e.wl = e.los && (fly || d < 40 && clear());
     }
     if (!e.st) {
+      // sight: 40 m under the open sky, 24 m indoors; noise: 26 m of walk distance
       const p = PD[cell(e.x, e.z)];
-      if (e.los && d < 22 || G.noise && p >= 0 && p < 26) wake(e);
+      if (e.los && d < (FL[cell(e.x, e.z)] & 64 ? 40 : 24) || G.noise && p >= 0 && p < 26) wake(e);
       if (!fly) vert(e, dt, ft, h);
       continue;
     }
     heat++;
     if (e.sm && (e.sg -= dt) < 0) e.sh = min(e.sm, e.sh + e.sm * dt / 2);
-    if (P && e.hp < e.mh * P[e.ph]) { e.ph++; snd(47); G.shake = 1; G.alarm = 1; AC[e.tp](-2); }
+    if (P && e.hp < e.mh * P[e.ph]) { e.ph++; snd(47); G.shake = 1; G.alarm = 1; AC[e.tp](-2); packs(); }
     mx = dx / d; mz = dz / d; face = e.los;
+    // on a free line from far away, each walker aims at its own point beside the player (up to 5 m, less when near):
+    // a horde arrives as a front and not in a single file
+    if (e.wl && d > 6 && !fly) { const o = (e.s - .5) * min(10, (d - 4) * .6) / d; mx -= dz / d * o; mz += dx / d * o; }
     sp = T[1] * q;
     // telegraph, then the attack (and the rest of a burst, 0.13 s apart)
     if (e.wu > 0) { face = 1; e.k = 1 - e.wu / e.wt; if ((e.wu -= dt * slow) <= 0) { e.wu = e.k = 0; e.nb = e.bc; e.bt = 0; } }
@@ -431,10 +564,12 @@ export function enemies(step) {
       if ((e.ut -= dt) > 0 && e.m != 2) { mx = e.ux; mz = e.uz; }
       const l = hypot(mx, mz) || 1, s = sp * dt;
       mx /= l; mz /= l;
+      // never walk into the gap around the player (radius + 0.9 m between the centres): only along it
+      if (gap() && d < r + 1) { const t = (mx * dx + mz * dz) / d; if (t > 0) { mx -= dx / d * t; mz -= dz / d * t; } }
       const b = s && (!fly && FL[cell(e.x + mx * (r + .3), e.z + mz * (r + .3))] & 32 ? 3 : move(e, mx * s, mz * s, r, h));
       if (b && e.m == 2) { e.m = 3; e.mt = 1.5; shake(.4); snd(15, 1, .5); FX.burst(10, e.x + mx * r, e.y + 1, e.z + mz * r, 4, .5, .05, 3, 2, 1, 0, 10); }
       if (b == 3) { e.ut = .4 + rnd() * .4; e.sd = -e.sd; e.ux = -mz * e.sd; e.uz = mx * e.sd; }
-      e.w += s * (h < 1 ? 5 : 2.4) / e.sz;
+      e.w += s * hypot(mx, mz) * (h < 1 ? 5 : 2.4) / e.sz;
       if (!fly) vert(e, dt, ft, h);   // static enemies: small foot (no standing on a pillar next to it)
     }
     // turn (the shieldbearer slowly)
@@ -442,8 +577,8 @@ export function enemies(step) {
     e.yaw += e.tp == 6 ? max(-1.5 * dt, min(1.5 * dt, da)) : da * min(1, dt * (isBoss(e.tp) ? 3 : 9));
     // keep apart from the player (static enemies and bosses push the player) and from each other
     const fe = fix(e);
-    if (d < r + .7 && hgt() && e.m != 2) {
-      const p = r + .7 - d, ux = dx / d * p, uz = dz / d * p;
+    if (gap() && d < r + .9) {
+      const p = r + .9 - d, ux = dx / d * p, uz = dz / d * p;
       if (fe) { if (!blk(pl.x + ux, pl.y, pl.z + uz, .3, 1.75)) { pl.x += ux; pl.z += uz; } }
       else if (!blk(e.x - ux, e.y, e.z - uz, r, h)) { e.x -= ux; e.z -= uz; }
     }
@@ -469,8 +604,14 @@ export function drawEnemies(t) {
       MD.enemy(o.tp, M, o);   // the model scales itself by e.sz
       R.part(o.x, ground(o.x, o.z, .1), o.z, o.r * 1.5, 0, 0, 0, .85, 0, 1, 0, 1);
     }
-    // charge glow at the muzzle
-    if (o.wu > 0 || o.nb > 0) { R.part(q[0], q[1], q[2], .08 + .3 * k, 2.5 * k, .8 * k, .2 * k, 0); R.light(q[0], q[1], q[2], 1.5 + 3 * k, 2 * k, .6 * k, .15 * k, 1); }
+    // charge glow at the muzzle (colour of the type), reanimator: green beam to the wreck and a rising ring
+    const g = GC[o.tp] || GC[0];
+    if (o.wu > 0 || o.nb > 0) { R.part(q[0], q[1], q[2], .08 + .3 * k, g[0] * k, g[1] * k, g[2] * k, 0); R.light(q[0], q[1], q[2], 1.5 + 3 * k, g[0] * .8 * k, g[1] * .8 * k, g[2] * .8 * k, 1); }
+    if (o.tp == 18 && o.wu > 0) {
+      R.part(q[0], q[1], q[2], .03 + .03 * fl, .3, 2.5, .9, 0, o.gx, o.gy + .4, o.gz, 2);
+      R.part(o.gx, o.gy + .05, o.gz, .4 + o.k, .2 * fl, 1.6 * fl, .6 * fl, 0, 0, 1, 0, 4);
+      R.light(o.gx, o.gy + .6, o.gz, 3 + o.k * 3, .2, 1.6, .6, 1);
+    }
     // ground ring of a telegraph (stomp, landing spot)
     if (o.rr && (o.wu > 0 || o.m == 1)) R.part(o.gx, o.gy + .05, o.gz, o.rr * (o.m == 1 ? 1 : .6 + .4 * o.k), 1.6 * fl, .3 * fl, .1 * fl, 0, 0, 1, 0, 4);
     // sniper aim laser (locked: brighter and blinking), warden beam (thin line = telegraph, wide = sweep)
