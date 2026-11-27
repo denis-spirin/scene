@@ -20,7 +20,7 @@ export const THEMES = [
   { w: [BRICK, CONC, BRICK], f: [PLATE, TILE], c: CEIL, cw: CONC, cf: PLATE, t: TRIM, l: [1, .62, .3], fog: [.035, .022, .015], amb: [.05, .042, .04] },
   { w: [PANEL, TECH, PANEL], f: [TILE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: TRIM, l: [.6, .85, 1], fog: [.012, .022, .035], amb: [.035, .045, .06] },
   { w: [STONE, BRICK, RUST], f: [STONE, GRATE], c: STONE, cw: STONE, cf: STONE, t: RUST, l: [.55, 1, .5], fog: [.012, .028, .014], amb: [.035, .05, .035] },
-  { w: [TECH, PANEL, TECH], f: [GRATE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: RUST, l: [1, .5, .4], fog: [.035, .01, .014], amb: [.055, .035, .04] },
+  { w: [RUST, TECH, PANEL], f: [GRATE, PLATE], c: CEIL, cw: PANEL, cf: GRATE, t: RUST, l: [1, .28, .18], fog: [.03, .004, .006], amb: [.05, .02, .022] },
 ];
 
 // Dynamic level data
@@ -226,8 +226,8 @@ function build(R, floor) {
       }
     }
     if (k == 2 && big) {                                         // raised platform with stairs
-      const hh = R() < .5 ? .5 : 1, x0 = r.x + 3, x1 = r.x1 - 3, z0 = r.z + 3, z1 = r.z1 - 3;
-      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = z * W + x; F[i] += hh; FM[i] = GRATE; SM[i] = HAZ; }
+      const hh = R() < .5 ? .5 : 1, em = R() < .4 ? HAZ : TRIM, x0 = r.x + 3, x1 = r.x1 - 3, z0 = r.z + 3, z1 = r.z1 - 3;
+      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = z * W + x; F[i] += hh; FM[i] = GRATE; SM[i] = em; }
       const zc = (z0 + z1) / 2 - 1 | 0, xc = (x0 + x1) / 2 - 1 | 0;
       const stairs = (x, z, d, ix, iz) => {       // (x,z): outer cell, d: uphill, (ix,iz): step to the inner cell
         for (let q = 0; q < 2; q++) {

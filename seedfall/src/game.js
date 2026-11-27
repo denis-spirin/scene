@@ -197,7 +197,7 @@ function fire() {
   const q = MD.WMUZ[w], qx = q[0] * 1.32, qy = q[1] * 1.32;
   const mx = c.x + cy * qx + ux * qy - fx * q[2], my = c.y + uy * qy - fy * q[2], mz = c.z + sy * qx + uz * qy - fz * q[2];
   const col = SC[kind ? kind - 1 : 1];
-  FX.flash(mx, my, mz, kind == 1 ? 5 : 9, col[0] * 2.5, col[1] * 2.5, col[2] * 2.5, .07);
+  FX.flash(mx, my, mz, kind == 1 ? 5 : 9, col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, .07);
   for (let i = 0; i < n; i++) {
     const a = rnd() * 6.283, s = spr * sqrt(rnd()), ox = cos(a) * s, oy = sin(a) * s;
     let dx = fx + cy * ox + ux * oy, dy = fy + uy * oy, dz = fz + sy * ox + uz * oy;
@@ -255,7 +255,7 @@ export function update(dt) {
   const sp2 = hypot(pl.vx, pl.vz);
   if (pl.gnd && sp2 > 1) { const b = pl.bob; pl.bob += sp2 * dt * 1.75; if ((b / PI | 0) != (pl.bob / PI | 0)) sfx(14, undefined, 0, 0, .35); }
   pl.pitch = clamp(pl.pitch, -1.5, 1.5);
-  pl.hurt = max(0, pl.hurt - dt * 2.5);
+  pl.hurt = max(0, pl.hurt - dt * 4);
   pl.ar = pl.ar < 50 * min(1, pl.regen) ? pl.ar + dt * pl.regen * 1.5 : pl.ar;
   const pc = (pl.z | 0) * W + (pl.x | 0);
   // sludge
@@ -312,7 +312,7 @@ export function update(dt) {
       for (let q = 0; q < 4; q++) if (canStep(ci, q)) { const j = ci + DX[q] + DZ[q] * W; if (PD[j] >= 0 && PD[j] < best) { best = PD[j]; bj = j; } }
       if (bj >= 0) { const tx = bj % W + .5 - e.x, tz = (bj / W | 0) + .5 - e.z, tl = hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; face = 0; }
     }
-    const side = e.s < .5 ? 1 : -1, touch = d < r + .3 + .15 && pl.y < e.y + h && pl.y + 1.75 > e.y;
+    const side = e.s < .5 ? 1 : -1, touch = d < r + .3 + .4 && pl.y < e.y + h && pl.y + 1.75 > e.y;
     if (e.tp == 0) {
       const wv = sin(G.t * 3 + e.s * 9) * .5; mx += -mz * wv; mz += mx * wv;
       if (d < T[5] && abs(pl.y - e.y) < 1.3 && e.cd <= 0) { damage(T[4], e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z); }
@@ -331,7 +331,7 @@ export function update(dt) {
     } else if (e.tp == 3) {
       if (e.cht > 0) {
         e.cht -= dt; mx = e.cx; mz = e.cz; sp *= 3.8; face = 0;
-        if (touch) { damage(T[4], e.x, e.z); pl.vx += e.cx * 11; pl.vz += e.cz * 11; pl.vy = 4; pl.gnd = 0; e.cht = 0; e.cd = 1.4; sfx(17, e.x, e.y, e.z, 1, .6); }
+        if (d < r + .5) { damage(T[4], e.x, e.z); pl.vx += e.cx * 11; pl.vz += e.cz * 11; pl.vy = 4; pl.gnd = 0; e.cht = 0; e.cd = 1.4; sfx(17, e.x, e.y, e.z, 1, .6); }
       } else if (e.los && d > 3.5 && d < 13 && e.cd <= 0) { e.cht = 1.1; e.cx = mx; e.cz = mz; e.a = 1; sfx(7, e.x, e.y, e.z, 1, .45); }
       else if (d < T[5] && e.cd <= 0) { damage(T[4] * .7, e.x, e.z); e.a = 1; e.cd = T[6]; sfx(17, e.x, e.y, e.z, 1, .6); }
       if (d < 1.2 && e.cht <= 0) sp = 0;
@@ -353,7 +353,7 @@ export function update(dt) {
     let da = (ty - e.yaw) % 6.2832; if (da > PI) da -= 6.2832; if (da < -PI) da += 6.2832;
     e.yaw += da * min(1, dt * (e.tp == 4 ? 3 : 9));
     // keep apart
-    if (touch && e.tp != 3) { const p = (r + .45 - d); if (!blk(e.x - dx / d * p, e.y, e.z - dz / d * p, r, h)) { e.x -= dx / d * p; e.z -= dz / d * p; } }
+    if (touch && e.cht <= 0) { const p = (r + .7 - d); if (!blk(e.x - dx / d * p, e.y, e.z - dz / d * p, r, h)) { e.x -= dx / d * p; e.z -= dz / d * p; } }
     for (let j = i + 1; j < ents.length; j++) {
       const o = ents[j], ox = o.x - e.x, oz = o.z - e.z, od = hypot(ox, oz) || .01, p = (r + ET[o.tp][2] - od) / 2;
       if (p > 0 && abs(o.y - e.y) < 1.5) {
@@ -436,11 +436,13 @@ export function update(dt) {
 export function draw(t, dt) {
   const c = R.cam, fx = sin(c.yaw), fz = -cos(c.yaw);
   R.light(c.x - fx * .4, c.y + .5, c.z - fz * .4, 6.5, .28, .25, .22, 2);
-  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .4] : [.55, 1, .7, G.pf * .25];
+  c.flash = pl.hurt > G.pf * .4 ? [1, .05, .02, pl.hurt * .24] : [.55, 1, .7, G.pf * .25];
   // dust in the air near the camera, sparks from broken lights
   if (dt) {
     const k = L.th.l;
     FX.spawn(c.x + rnd() * 16 - 8, c.y + rnd() * 3 - 1.6, c.z + rnd() * 16 - 8, rnd() * .2 - .1, rnd() * .1 - .05, rnd() * .2 - .1, 5, .012 + rnd() * .012, k[0] * .5, k[1] * .5, k[2] * .5, 0, -.01);
+    // steam from the corridor pipes
+    for (const l of L.lights) if (l.cor && (l.x * 7 | 0) % 3 == 0 && rnd() < dt * 12 && hypot(l.x - c.x, l.z - c.z) < 22) FX.spawn(l.x + .7, l.y, l.z + .7, rnd() * .6 - .3, -1.6 - rnd(), rnd() * .6 - .3, 1.3, .1 + rnd() * .1, .05, .05, .05, .22, -.6);
     for (const l of L.lights) if (l.f && rnd() < dt * .4 && hypot(l.x - c.x, l.z - c.z) < 25) { FX.burst(7, l.x, l.y + .3, l.z, 3, 1.1, .035, 5, 3, 1, 0, 9); sfx(5, l.x, l.y, l.z, .5, 1.6); }
   }
   for (const d of L.doors) { trs(M, MD.ID, d.x, d.y + d.o * 2.3, d.z, 0, d.ax ? 0 : PI / 2, 0); MD.prop('door', M, t); }
@@ -460,7 +462,8 @@ export function draw(t, dt) {
   if (exitP) {
     const on = L.boss ? !G.boss : pl.key;
     trs(M, MD.ID, exitP.x, exitP.y, exitP.z); MD.prop('exit', M, t, { on });
-    R.light(exitP.x, exitP.y + 1, exitP.z, 6, on ? .2 : 1.2, on ? 1.5 : .15, on ? .5 : .1);
+    // beacon: a light that turns around the pad
+    R.light(exitP.x + cos(t * 3) * 1.6, exitP.y + 1.4, exitP.z + sin(t * 3) * 1.6, 6.5, on ? .2 : 1.6, on ? 1.8 : .2, on ? .6 : .1);
   }
   for (const s of shots) {
     const k = SC[s.k], q = s.k & 1 ? .22 : .13;
@@ -476,7 +479,7 @@ export function draw(t, dt) {
     if (pl.k > .7) {
       const q = MD.WMUZ[pl.w], k = SC[WP[pl.w][4] ? WP[pl.w][4] - 1 : 1], s = .05 + rnd() * .05;
       scl(M2, trs(M2, M, q[0], q[1], q[2]), s, s, s * 2);
-      R.inst(1, M2, k[0], k[1], k[2], 19, 0, .5, 1, 12, 1);
+      R.inst(1, M2, k[0], k[1], k[2], 19, 0, .5, 1, 4, 1);
     }
   }
   FX.step(dt);

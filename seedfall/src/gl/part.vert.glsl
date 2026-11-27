@@ -18,6 +18,7 @@ void main() {
     vec3 d = aB.xyz - aA.xyz;
     p = mix(aA.xyz, aB.xyz, c.y * .5 + .5) + normalize(cross(d, uCam - aA.xyz)) * c.x * aA.w;
   }
-  vU = c; vC = aC; vM = aB.w;
   gl_Position = uVP * vec4(p, 1.);
+  // billboards fade out very near the camera
+  vU = c; vM = aB.w; vC = aC * (aB.w < .5 ? smoothstep(.3, .9, gl_Position.w) : 1.);
 }

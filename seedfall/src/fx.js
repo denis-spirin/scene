@@ -26,11 +26,11 @@ export function gib(n, x, y, z, c) {
   while (n--) gibs.push({ x, y, z, vx: (rnd() - .5) * 9, vy: 2 + rnd() * 6, vz: (rnd() - .5) * 9, a: rnd() * 6, s: .05 + rnd() * .1, l: 2.5 + rnd() * 2, c });
 }
 export function boom(x, y, z, r) {
-  spawn(x, y, z, 0, 0, 0, .13, r * .8, 10, 7, 3.5, 0, -.01);
+  spawn(x, y, z, 0, 0, 0, .13, r * .8, 5, 2.2, .5, 0, -.01);
   burst(20, x, y, z, r * 2.4, .6, r * .24, 2.8, 1.3, .32, 0, -2);
   burst(7, x, y, z, r * .9, 1.3, r * .4, .007, .0065, .006, .5, -1);
   burst(30, x, y, z, r * 5, .9, .045, 5, 2.6, .8, 0, 13, 2);
-  flash(x, y, z, r * 2.4, 6, 3, 1, .4);
+  flash(x, y, z, r * 2.4, 3.6, 1.5, .4, .4);
   const f = fh(x, z);
   if (y - f < 1.5 && f < 90) decal(x, f, z, 0, 1, 0, r * .6);
 }

@@ -212,7 +212,7 @@ export function enemy(type, M, e) {
 2 1 1  7 11 -7  0 0 0  3 20 3
 3 1 0  0 23 0  0 0 0  13 3 13
 */'RSTSSSSI+I6Z_ZSSS+<+6Z_LSSS+<+3SkSSSS5+5', .04);
-    B(1, j, 0, .45, 0, .6, .6, .6, O, 19, 1.5 + sin(T * 3) * .5 + a * 5);
+    B(1, j, 0, .45, 0, .6, .6, .6, O, 19, .7 + sin(T * 3) * .25 + a * 3);
     for (let i = 0; i < 8; i++) B(1, j, cos(i * PI / 4 + T) * .6, .14, sin(i * PI / 4 + T) * .6, .1, .1, .1, R, 19, 2 + a * 6);
     for (const s of [-1, 1]) Q(J(b, s * 1, .55, -.1 + a * .15, -.1), /*@pod
 0 0 0  0 0 0  0 0 0  18 20 30
@@ -294,7 +294,7 @@ function gun(y, g, k, t) {
   }
 }
 
-const WT = [.3, .31, .34];
+const WT = [.13, .14, .16];
 // placement for each weapon: x, y, z, recoil kick back, recoil pitch
 const WP = [[.15, -.18, -.36, .05, .25], [.15, -.2, -.42, .1, .35], [.16, -.2, -.4, .06, .15], [.19, -.21, -.4, .12, .3]];
 

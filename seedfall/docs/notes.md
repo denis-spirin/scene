@@ -31,15 +31,16 @@ Original procedural FPS in one HTML file. Method reference: .kkrieger (96 KB). N
   (depth texture array, hardware PCF). A light grid texture gives up to 8 light ids for each cell (flood fill from the light),
   so the fragment loop is short and light does not leak through walls.
 - Dynamic lights: 8 uniforms, no shadow (muzzle flash, projectiles, explosions, pickups, head lamp).
-- Post: 4x MSAA resolve, SSAO from depth, analytic air glow for the 8 nearest lights, 5-level bloom, ACES, vignette, grain.
+- Post: 4x MSAA resolve, SSAO from depth, floor reflections (ray march in the depth buffer), analytic air glow for the
+  8 nearest lights, 5-level bloom, ACES, vignette, grain. Particles are soft (depth fade).
 
 ## Size (release build)
 | Stage | Bytes |
 |---|---|
-| JS after esbuild + terser | 79,204 |
-| Plain HTML (JS + CSS + markup) | 82,763 |
-| gzip -9 of the plain HTML (reference) | 36,246 |
-| Shipped `index.html` (context-mixing packer, UTF-16) | 28,538 |
+| JS after esbuild + terser | 80,296 |
+| Plain HTML (JS + CSS + markup) | 83,865 |
+| gzip -9 of the plain HTML (reference) | 36,745 |
+| Shipped `index.html` (context-mixing packer, UTF-16) | 28,904 |
 
 Run `node build.mjs --tune` when the source grows, then `node build.mjs`. `tools/size.mjs` shows the cost of each file.
 

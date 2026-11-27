@@ -26,7 +26,7 @@ const idata = [0, 1].map(() => [0, 1, 2, 3].map(() => ({ d: new Float32Array(IS 
 const pdata = new Float32Array(12 * MP); let pn = 0, pbuf, pvao;
 const dls = []; const DL = new Float32Array(32), DC = new Float32Array(24);
 const P = m4(), V = m4(), VP = m4(), VP2 = m4();
-export const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 1.25, flash: [0, 0, 0, 0], exp: 1.15, bloom: .55 };
+export const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 1.25, flash: [0, 0, 0, 0], exp: 1.15, bloom: .65 };
 
 // ---------- procedural textures
 {
@@ -303,6 +303,6 @@ export function render(t) {
   const ty = Math.tan(cam.fov / 2), tx = ty * asp;
   gl.uniform1i(pF.uS, 0); gl.uniform1i(pF.uB, 1); gl.uniform1i(pF.uD, 2);
   gl.uniform3f(pF.uCam, cam.x, cam.y, cam.z); gl.uniform3f(pF.uRx, V[0] * tx, V[4] * tx, V[8] * tx); gl.uniform3f(pF.uRy, V[1] * ty, V[5] * ty, V[9] * ty); gl.uniform3f(pF.uRz, -V[2], -V[6], -V[10]);
-  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform2f(pF.uTn, tx, ty); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
+  gl.uniform4fv(pF.uAL, AL); gl.uniform3fv(pF.uAC, AC); gl.uniform2f(pF.uTn, tx, ty); gl.uniform3f(pF.uUp, V[4], V[5], V[6]); gl.uniform4fv(pF.uFl, cam.flash); gl.uniform3f(pF.uX, t % 100, cam.exp, cam.bloom);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

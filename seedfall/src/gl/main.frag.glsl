@@ -80,7 +80,7 @@ void main() {
   // dynamic lights, no shadow
   for (int i = 0; i < 8; i++) if (uDL[i].w > 0.) c += uDC[i] * lit(uDL[i].xyz - vP, uDL[i].w) * dao;
   // emission
-  c += (m == 8. ? uLc : alb * 5.) * n.b * vE.x + vC.rgb * vE.w;
+  c += (m == 8. ? uLc * .45 : m == 11. ? uLc * .7 : alb * 5.) * n.b * vE.x + vC.rgb * vE.w;
   c = mix(uFog.rgb, c, exp(-length(uCam - vP) * uFog.a));
   o = vec4(c, 1);
 }

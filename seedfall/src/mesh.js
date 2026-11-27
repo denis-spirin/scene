@@ -152,14 +152,14 @@ export function buildMesh() {
       const s = d.s, t = .14, f = .2, h = 2.4;
       if (s % 2 == 0) {
         const x = s ? r.x : r.x1 - t, xa = x, xb = x + t;
-        box(xa, y0, d.z - 1 - f, xb, y0 + h + f, d.z - 1, HAZ, 1, 8 | (s ? 2 : 1));
-        box(xa, y0, d.z + 1, xb, y0 + h + f, d.z + 1 + f, HAZ, 1, 8 | (s ? 2 : 1));
-        box(xa, y0 + h, d.z - 1, xb, y0 + h + f, d.z + 1, HAZ, 1, 16 | 32 | (s ? 2 : 1));
+        box(xa, y0, d.z - 1 - f, xb, y0 + h + f, d.z - 1, TRIM, 1, 8 | (s ? 2 : 1));
+        box(xa, y0, d.z + 1, xb, y0 + h + f, d.z + 1 + f, TRIM, 1, 8 | (s ? 2 : 1));
+        box(xa, y0 + h, d.z - 1, xb, y0 + h + f, d.z + 1, TRIM, 1, 16 | 32 | (s ? 2 : 1));
       } else {
         const z = s == 1 ? r.z1 - t : r.z, za = z, zb = z + t;
-        box(d.x - 1 - f, y0, za, d.x - 1, y0 + h + f, zb, HAZ, 1, 8 | (s == 1 ? 16 : 32));
-        box(d.x + 1, y0, za, d.x + 1 + f, y0 + h + f, zb, HAZ, 1, 8 | (s == 1 ? 16 : 32));
-        box(d.x - 1, y0 + h, za, d.x + 1, y0 + h + f, zb, HAZ, 1, 1 | 2 | (s == 1 ? 16 : 32));
+        box(d.x - 1 - f, y0, za, d.x - 1, y0 + h + f, zb, TRIM, 1, 8 | (s == 1 ? 16 : 32));
+        box(d.x + 1, y0, za, d.x + 1 + f, y0 + h + f, zb, TRIM, 1, 8 | (s == 1 ? 16 : 32));
+        box(d.x - 1, y0 + h, za, d.x + 1, y0 + h + f, zb, TRIM, 1, 1 | 2 | (s == 1 ? 16 : 32));
       }
     }
   }
