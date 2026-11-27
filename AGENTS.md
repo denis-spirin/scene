@@ -4,7 +4,9 @@ Demoscene-style tests: max features, min bytes. One game = one folder = one self
 
 ## Rules
 - Work autonomously. No design-approval rounds. State key decisions in 1-2 lines, then build.
-- Priority: (1) looks and plays great, (2) many features, (3) small size.
+- Priority: (1) looks and plays great, (2) many features, (3) small size. Judge the result as a product.
+- The size limit is a tool, not a goal: give each module a byte budget in agent briefs (it forces compact, general solutions),
+  but never cut a feature or quality to hit the number.
 - Install tools as needed. Use Opus subagents (`model: "opus"`) for parallel work, grunt work, judges.
 - Git: one repo at this root, branch `main`, commit at each working milestone.
 - Ask before publishing (GitHub repo name, visibility, Pages).
@@ -17,19 +19,19 @@ Demoscene-style tests: max features, min bytes. One game = one folder = one self
 <game>/index.html   shipped file (built, committed)
 <game>/src/         ES modules, src/gl/*.glsl, shell.html (CSS + HUD markup)
 <game>/build.mjs    bundle + minify + pack
-<game>/tools/       shot.mjs play.mjs smoke.mjs size.mjs pack.mjs minglsl.mjs
+<game>/tools/       shot.mjs play.mjs smoke.mjs size.mjs pack.mjs cm.mjs tune.mjs minglsl.mjs modelgen.mjs propgen.mjs audio*.mjs
 <game>/test/        node tests for pure logic
 <game>/docs/        notes.md: architecture and size results
-.work/              scratch copies for subagents (git-ignored)
+.work/              scratch copies for subagents, SPEC.md (interfaces), CRITIC-*.md (reviews) (git-ignored)
 ```
 
 ## Commands (in the game folder)
 ```
 node build.mjs --dev      # dev.html: unminified, window.D debug hooks
 node build.mjs            # + packed index.html, prints sizes
-node build.mjs --tune     # search packer settings again (about 1 min); run when the source grew, then build
+node build.mjs --tune     # search packer settings again (4-6 min); run when the source changed much, then build
 node tools/shot.mjs --eval "JS using D" --out /tmp/x.png [--hash seed] [--size 960x540]
-node tools/play.mjs [--seeds a,b] [--to 7]   # bot plays the floors; exit 1 if it cannot
+node tools/play.mjs [--seeds a,b] [--to 13]  # bot plays the floors (13 = to the victory state); exit 1 if it cannot
 node tools/smoke.mjs      # packed release starts and renders
 node tools/size.mjs       # minified bytes for each source file
 node tools/audiotest.mjs  # effects and music give sane output
@@ -39,7 +41,7 @@ npm test                  # node --test test/*.test.mjs
 ## Packer (`tools/pack.mjs`, `tools/cm.mjs`)
 - Shipped file = UTF-16LE with BOM: context-mixing data (about 15.95 bits in each code unit) + small decoder.
   The decoder writes back the original HTML with `document.write`. Works from `file://` and https.
-- Seedfall: 83.9 KB plain HTML -> 36.7 KB gzip -> 28.9 KB packed. Unpack time about 0.2 s.
+- Seedfall v2: PLAIN_KB KB plain HTML -> GZIP_KB KB gzip -> SHIP_KB KB packed. Unpack time about 0.6 s. (v1: 83.9 -> 36.7 -> 28.9 KB.)
 - Never edit `index.html` by hand. The size text on the title screen is part of the packed data.
 - Source-level byte tricks (shorter names, CSS on one line) save almost nothing after this packer.
   Spend effort on features, not on manual minification.
@@ -52,6 +54,15 @@ npm test                  # node --test test/*.test.mjs
 5. Verify: node tests (generator), bot run (full loop), smoke test (packed file).
 6. Size pass last: readable source first, minifier and packer do the size work.
 
+## Large change (v2 method)
+1. Lead writes `.work/SPEC.md`: file owners, data contracts, function signatures, ids, byte budgets.
+2. Lead commits a base where every new interface exists as a stub (placeholder models, fallback sounds, inert pickups),
+   so each private copy builds and the bot test passes from the first minute.
+3. One agent for each file set, in parallel. The lead writes the core in the same time.
+4. Merge one agent at a time: `cp` its files, apply its "changes for other owners", build, bot test, commit.
+5. Fresh reviewers on the integrated build: visuals (screenshots), gameplay (measurements with scripted players), code (seams).
+   Apply fixes, then a polish round with narrow briefs, then review again. Each round found real defects.
+
 ## Subagents
 - Private copy for each: `cp -r` src, tools, build.mjs, package.json to `.work/<name>/`, symlink `node_modules`.
 - One agent owns one file. Other changes go in its report.
@@ -59,6 +70,9 @@ npm test                  # node --test test/*.test.mjs
   (minified bytes), definition of done, report format.
 - Tell visual agents to read and criticise their own screenshots.
 - Merge with `cp`, then build, run `play.mjs`, look at screenshots.
+- Machine: 4 cores, 6 GB. Tell agents: one headless browser at a time, 960x540 shots. 8 agents in parallel worked.
+- Reviewer briefs: "do not edit", ask for ranked problems with file:line, numbers, and the cheapest high-value fixes.
+- Agents report "changes needed in files I do not own" as code. Read these: they hold the integration work.
 
 ## Environment
 - Chrome: `/usr/bin/google-chrome`, driven by `playwright-core`.
@@ -82,3 +96,11 @@ npm test                  # node --test test/*.test.mjs
 - A head lamp at the camera makes the weapon and near walls flat: keep it weak, light the weapon with a separate key light.
 - Headless Chrome can drop the pointer lock and pause the game: the test bot must ignore that (`D.auto`).
 - Ask a fresh subagent for a code review and a visual review before the end. Each found real defects.
+- Field names collide between modules: `e.z` (position) was used as a size factor; `r.st` (arena state) was also a generator flag
+  and stopped 39% of the arenas. Give shared objects one owner for each field name and list the names in the spec.
+- Screenshots: the game runs on in real time after `--eval`. To capture a short effect, end the eval with `D.G.st = 4` (freeze).
+- Test targets: use a static enemy type that is tall enough for the aim line, on a free line (`GM.ray` scan), not in a wall.
+- The bot must ignore jump pads (it walks back onto them) and must target arena enemies and boss pylons.
+- A hit flash that adds to the colour makes white blobs under fire: use a short glow.
+- One fixed exposure cannot serve 4 sectors: use auto exposure plus a value for each theme.
+- An effect light near the camera (muzzle star, key beam) blows out fast: test at 0.5 m.
