@@ -140,6 +140,8 @@ const btn = (a, s, c = '') => `<button data-a=${a} class="b ${c}">${s}</button>`
 const row = (l, v, c = '') => `<p class=${c}>${l}<span>${v}</span></p>`;
 // left column, right panel
 const two = (a, b) => `<div class=w><div>${a}</div><div class="rc p">${b}</div></div>`;
+// control list for the title and the pause screen
+const KH = `<p class=kh>${'WASD MOVE|MOUSE AIM|LMB FIRE|RMB ALT FIRE|SPACE JUMP|SHIFT DASH|C SLIDE|G GRENADE|F MELEE|E USE|1-6 WEAPON|M MUTE|ESC PAUSE'.replace(/(\S+) ([^|]+)\|?/g, '<span><kbd>$1</kbd> $2</span>')}</p>`;
 // the run: labelled numbers, then the upgrades taken
 const run = (seed) => `<div class=g>${[['SEED', seed + (G.hard ? ' H' : '')], ['FLOOR', G.floor], ['SECTOR', L.sec + 1], ['TIME', time(G.time)], ['KILLS', G.kills], ['SCORE', fmt(G.score)]]
   .map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div><small>BUILD</small><div class=ch>${pl.ups.map((n, i) => n ? `<i class=r${UP[i][2]}>${UP[i][0]}${n > 1 ? ' ×' + n : ''}</i>` : '').join('') || '<i>NO UPGRADES YET</i>'}</div>`;
@@ -152,12 +154,12 @@ export const titleHTML = (seed) => two(`<h1>${LOGO}</h1><p class=tg>A procedural
 ${btn('s', 'START DESCENT', 'm')}${btn('d', 'DAILY SEED<u>' + new Date().toISOString().slice(0, 10) + '</u>')}${btn('h', `DIFFICULTY<span><u class=${G.hard ? '' : 'on'}>NORMAL</u> <u class=${G.hard ? 'on' : ''}>HARD</u></span>`)}${btn('o', 'SETTINGS')}
 <label>SEED <input id=sd value="${seed}" maxlength=12 spellcheck=false></label>`,
   // stored values go through numbers only
-  `<small>VAULT RECORDS</small>${row('DEEPEST FLOOR', S.b | 0) + row('BEST SCORE', fmt(Math.max(0, ...Object.values(S.s).map((v) => v && v[1])))) + row('CORE SHUTDOWNS', S.w | 0)}`);
+  `<small>VAULT RECORDS</small>${row('DEEPEST FLOOR', S.b | 0) + row('BEST SCORE', fmt(Math.max(0, ...Object.values(S.s).map((v) => v && v[1])))) + row('CORE SHUTDOWNS', S.w | 0)}`) + KH;
 
 export const upHTML = (ch) => `<div class=up><small>${G.up ? 'UPGRADE CACHE' : 'FLOOR ' + G.floor + ' CLEAR'}</small><h2>CHOOSE AN UPGRADE</h2><div class=u>${ch.map((i, n) => `<button data-a=k data-i=${i} class="k r${UP[i][2]}" style=--i:${n}><kbd>${UI.pad ? '←↑→'[n] : n + 1}</kbd><small>${['STANDARD', 'REFINED', 'PROTOTYPE'][UP[i][2]]}</small><span class=d>${pips(UP[i][2] + 1, 3)}</span><em>${UP[i][0]}</em><span>${UP[i][1]}</span><u>${pl.ups[i] ? 'OWNED ×' + pl.ups[i] : ''}</u></button>`).join('')}</div>
 <div class=ub>${btn('rr', `REROLL<u>${G.rr} SCRAP</u>`, pl.sc < G.rr ? 'no' : '')}<small>SCRAP <b>${fmt(pl.sc)}</b></small></div></div>`;
 
-export const pauseHTML = (seed) => two(`<h2>PAUSED</h2>${btn('r', 'RESUME', 'm')}${btn('o', 'SETTINGS')}${btn('rs', 'RESTART RUN')}${btn('q', 'QUIT TO TITLE')}`, run(seed));
+export const pauseHTML = (seed) => two(`<h2>PAUSED</h2>${btn('r', 'RESUME', 'm')}${btn('o', 'SETTINGS')}${btn('rs', 'RESTART RUN')}${btn('q', 'QUIT TO TITLE')}`, run(seed)) + KH;
 
 // bs: [best floor, best score] on this seed, nb: new best score
 export const endHTML = (seed, [bs, nb], win = G.st == 5) => two(`<small>${win ? 'THE CORE IS OFFLINE' : 'UNIT DESTROYED ON FLOOR ' + G.floor}</small><h2>${win ? 'VAULT SECURED' : 'SIGNAL LOST'}</h2>
