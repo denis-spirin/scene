@@ -38,8 +38,8 @@ const HN = [
   [() => awake() > 2, 'G', 'RB', 'GRENADE THE GROUP'],
   [() => G.kills > 4, 'C', 'R3', 'SLIDE WHILE YOU MOVE'],
   [() => G.combo > 1, '', '', 'FAST KILLS RAISE THE COMBO: MORE SCRAP AND SCORE'],
-  [() => /BUY/.test(G.prompt), '', '', 'KILLS DROP SCRAP. SPEND IT AT SHOPS'],
-  [() => G.mt > 0 && /LOCK/.test(G.msg), '', '', 'COMPLETE THE OBJECTIVE TO OPEN THE EXIT'],
+  [() => G.prompt, '', '', 'KILLS DROP SCRAP. SPEND IT AT SHOPS'],
+  [() => G.mt > 0 && /^LOCKED/.test(G.msg), '', '', 'COMPLETE THE OBJECTIVE TO OPEN THE EXIT'],
 ];
 
 const LOW = [0, 4, 30, 2, 2], SPR = [0, 9, 3, 2, 0, 6];   // low ammo by ammo type; crosshair spread by weapon
@@ -60,7 +60,7 @@ export function hud() {
   const lo = Math.max(0, 1 - pl.hp / pl.mh / .3);
   T('hp', Math.ceil(pl.hp)); P('hb', pl.hp / pl.mh);
   T('ar', pl.ar | 0); P('ab', pl.ar / 100);
-  P('db', 1 - Math.max(0, pl.dc) / 1.2);
+  P('db', 1 - Math.max(0, pl.dc) / pl.dcd);
   $('vt').className = lo ? 'p lo' : 'p';
   $('vg').style.opacity = lo * (.75 + Math.sin(now * 7) / 4);
   // weapons

@@ -15,7 +15,7 @@ export const WN = ['SIDEARM', 'SHOTGUN', 'PULSE RIFLE', 'LAUNCHER', 'LANCE', 'AR
 export const AT = [0, 1, 2, 3, 4, 2];          // ammo type of each weapon
 export const AMAX = [0, 40, 240, 24, 20];      // by ammo type: shells, cells, rockets, slugs
 // cooldown, damage, pellets, spread, camera kick, alt cooldown, alt ammo cost
-const WP = [[.26, 16, 1, .006, .012, 0, 0], [.85, 9, 10, .075, .05, 1.3, 2], [.085, 12, 1, .018, .006, 1.5, 15], [.9, 110, 1, 0, .035, .7, 1], [1.2, 150, 1, 0, .06, 0, 0], [.07, 8, 1, 0, .002, 2, 25]];
+const WP = [[.26, 16, 1, .006, .012, 0, 0], [.85, 9, 10, .075, .05, 1.3, 2], [.085, 12, 1, .018, .006, 1.5, 15], [.9, 110, 1, 0, .035, .7, 1], [1.2, 125, 1, 0, .06, 0, 0], [.07, 8, 1, 0, .002, 2, 25]];
 // Projectile kinds (colour): 0 pulse bolt, 1 rocket, 2 enemy bolt, 3 enemy rocket, 4 grenade, 5 plasma orb, 6 mortar shell, 7 acid
 export const SC = [[.4, .85, 1], [1, .55, .15], [1, .3, .08], [1, .5, .1], [.6, .8, .2], [.5, .7, 1], [1, .45, .1], [.4, 1, .2]];
 // Shot: x,y,z, vx,vy,vz, k kind, o 1 = from an enemy, d damage, l life, g gravity, r blast radius, b bounces, p pool [radius, life, damage]
@@ -33,19 +33,19 @@ export const UP = [
   ['WARHEADS', '+30% blast radius and damage.', 0, () => pl.spl += .3],
   ['NANOWEAVE', 'Armour regenerates. +25 to its limit.', 0, () => pl.regen++],
   ['QUICK DASH', 'The dash recharges 30% faster.', 0, () => pl.dcd *= .7],
-  ['MAGNET', 'Larger pickup range. +25% scrap.', 0, () => pl.mag += 1.2],
-  ['BRAWLER', 'Melee damage x2. Melee kills give armour.', 0, () => pl.mel *= 2],
+  ['MAGNET', 'Larger pickup range. +25% scrap.', 0, () => pl.mag += 1.2, 1],
+  ['BRAWLER', 'Melee damage +60%. Melee kills give armour.', 0, () => pl.mel += .6],
   ['BANDOLIER', '+1 grenade. Grenades recharge.', 0, () => { pl.gm++; pl.gr++; pl.grr = 1; }],
   ['MARKSMAN', 'Critical hits do +100% more.', 1, () => pl.crit++],
-  ['LEECH ROUNDS', 'A critical hit repairs 3 health.', 1, () => pl.vamp += 3],
+  ['LEECH ROUNDS', 'A critical shot repairs 3 health.', 1, () => pl.vamp += 3],
   ['INCENDIARY', 'Bullets set enemies on fire.', 1, () => pl.fire = 1, 1],
   ['CRYO CELLS', 'Pulse and arc hits slow enemies.', 1, () => pl.cryo = 1, 1],
   ['LAST STAND', '+50% damage below 35% health.', 1, () => pl.last = 1, 1],
   ['ADRENALINE', 'A kill gives 3 s of speed and fire rate.', 1, () => pl.adr = 1, 1],
   ['EXECUTIONER', 'Double damage to enemies below 30% health.', 1, () => pl.exe = 1, 1],
   ['CAPACITOR', 'Alt fire recharges 40% faster.', 1, () => pl.capa *= 1.4],
-  ['LUCKY', '+50% drops. Shops cost 25% less.', 1, () => pl.luck += .5],
-  ['GLASS CORE', '+40% damage. -30 max health.', 1, () => { pl.dmg += .4; pl.mh = max(20, pl.mh - 30); pl.hp = min(pl.hp, pl.mh); }],
+  ['LUCKY', '+50% drops. Shops cost 25% less.', 1, () => pl.luck += .5, 1],
+  ['GLASS CORE', '+40% damage. -30 max health.', 1, () => { pl.dmg += .4; pl.mh = max(20, pl.mh - 30); pl.hp = min(pl.hp, pl.mh); }, 1],
   ['TWIN JETS', 'Jump again in the air.', 2, () => pl.dj = 1, 1],
   ['PHASE DASH', 'The dash goes through enemies and hurts them. No damage during the dash.', 2, () => pl.ph = 1, 1],
   ['CHAIN REACTION', 'Destroyed enemies explode.', 2, () => pl.chain = 1, 1],
@@ -99,7 +99,7 @@ function line(dmg, spr, pierce, k, r, g, b, w, life = .07) {
   const il = 1 / hypot(dx, dy, dz); dx *= il; dy *= il; dz *= il;
   const h = ray(c.x, c.y, c.z, dx, dy, dz, 90, pierce), T = h.t, hw = h.w, he = h.e, hb = h.b, nx = h.nx, ny = h.ny, nz = h.nz;
   const hx = c.x + dx * T, hy = c.y + dy * T, hz = c.z + dz * T;
-  const strike = (e, t) => { const y = c.y + dy * t; hurt(e, dmg * pmul(), c.x + dx * t, y, c.z + dz * t, k, dx, dz, (y - e.y) / eh(e) > .78 && Math.abs((e.x - c.x) * dz - (e.z - c.z) * dx) < er(e) * .5 * hypot(dx, dz)); if (spr > .05) knock(e, .5); };
+  const strike = (e, t) => { const y = c.y + dy * t; hurt(e, dmg * pmul() * (spr > .05 ? clamp(1.5 - t / 12, .5, 1) : 1), c.x + dx * t, y, c.z + dz * t, k, dx, dz, (y - e.y) / eh(e) > .78 && Math.abs((e.x - c.x) * dz - (e.z - c.z) * dx) < er(e) * .5 * hypot(dx, dz)); if (spr > .05) knock(e, .5); };
   FX.beam(mx, my, mz, hx, hy, hz, w, r, g, b, life);
   if (pierce) { for (const e of ents) { const q = cyl(c.x, c.y, c.z, dx, dy, dz, e.x, e.y, e.z, er(e) + .1, eh(e)); if (q < T) strike(e, q); } }
   else if (he) strike(he, T);
@@ -115,13 +115,13 @@ function shot(k, v, d, o) {
 const flash = (w) => { const k = SC[w == 2 || w == 5 ? 0 : w == 4 ? 4 : 1]; FX.flash(mx, my, mz, w == 2 ? 5 : 9, k[0] * 1.5, k[1] * 1.5, k[2] * 1.5, .07); pl.k = 1; G.noise = 1; };
 function empty() {
   sfx(19); pl.cd = pl.acd = .3;
-  for (const i of [2, 5, 1, 4, 0]) if (pl.own[i] && (!i || pl.am[AT[i]] > 0)) { setW(i); break; }
+  for (const i of [2, 5, 1, 4, 3, 0]) if (pl.own[i] && (!i || pl.am[AT[i]] > 0)) { setW(i); break; }
 }
 function fire(w) {
   const P = WP[w], at = AT[w];
   if (w && pl.am[at] < 1) return empty();
   if (w) pl.am[at]--;
-  pl.cd = P[0] / rate(); kick(P[4]);
+  pl.cd = P[0] / rate(); kick(P[4]); pl.lc = 0;
   if (w == 5) return arc();
   sfx(w == 4 ? 24 : w); flash(w);
   if (w < 2) { let hw = 0; for (let i = P[2]; i--;) hw |= line(P[1], P[3], 0, 0, 1.6, 1.1, .5, .014); if (hw) sfx(5, mx + fx * 6, my + fy * 6, mz + fz * 6, .3); }
@@ -130,7 +130,7 @@ function fire(w) {
 }
 function alt(w) {
   const P = WP[w], at = AT[w];
-  if (pl.am[at] < P[6]) return empty();
+  if (pl.am[at] < P[6]) { sfx(19); pl.acd = .3; return; }
   pl.am[at] -= P[6]; pl.acd = P[5] / pl.capa; pl.cd = max(pl.cd, .3);
   if (w == 1) {
     // double blast: wide, pushes the player back (a jump when the aim is down)
@@ -155,11 +155,11 @@ function alt(w) {
 // arc caster: lightning to the enemy nearest to the aim line, then to 2 more
 function arc() {
   const c = R.cam, done = [];
-  let px = mx, py = my, pz = mz, d = WP[5][1] * pmul(), best = 0, bs = .86;
+  let px = mx, py = my, pz = mz, d = WP[5][1] * pmul(), best = 0, bs = .94;
   sfx(25, undefined, 0, 0, .45, .9 + rnd() * .2); pl.k = .4; G.noise = 1;
   for (const e of ents) {
     const ty = e.y + eh(e) * .6, tx = e.x - c.x, tz = e.z - c.z, l = hypot(tx, ty - c.y, tz), s = (tx * fx + (ty - c.y) * fy + tz * fz) / l;
-    if (l < 13 && s > bs && los(c.x, c.y, c.z, e.x, ty, e.z)) { bs = s; best = e; }
+    if (l < 12 && s > bs && los(c.x, c.y, c.z, e.x, ty, e.z)) { bs = s; best = e; }
   }
   for (let n = 0; best && n < 3; n++) {
     const e = best, ey = e.y + eh(e) * .6;
@@ -179,10 +179,10 @@ export function weapons(dt) {
   aim();
   // melee: a short swing in front of the player. Opens secret walls. A melee kill drops health.
   if (IN.m && !pm && pl.mc < 0) {
-    pl.mc = .5; pl.ms = 1; sfx(43); kick(-.03);
+    pl.mc = .65; pl.ms = 1; sfx(43); kick(-.03);
     for (const e of ents) {
       const tx = e.x - pl.x, tz = e.z - pl.z, d = hypot(tx, tz);
-      if (d < 2.3 + er(e) && (tx * fx + tz * fz) / d > .45 && e.y < pl.y + 2 && e.y + eh(e) > pl.y) { hurt(e, 55 * pl.mel * pmul(), e.x, e.y + eh(e) * .6, e.z, 3, fx, fz); knock(e, 7); sfx(17, e.x, e.y, e.z); G.shake = .3; }
+      if (d < 2.3 + er(e) && (tx * fx + tz * fz) / d > .45 && e.y < pl.y + 2 && e.y + eh(e) > pl.y) { hurt(e, 40 * pl.mel * pmul(), e.x, e.y + eh(e) * .6, e.z, 3, fx, fz); knock(e, 7); sfx(17, e.x, e.y, e.z); G.shake = .3; }
     }
     crack(pl.x + fx * 1.4, pl.z + fz * 1.4, 60);
   }
@@ -205,8 +205,8 @@ export function weapons(dt) {
     if ((pl.bt -= dt) < 0) {
       let best = 0, bd = 18;
       for (const e of ents) { const d = hypot(e.x - pl.bx, e.z - pl.bz); if (d < bd && e.st && los(pl.bx, pl.by, pl.bz, e.x, e.y + eh(e) * .6, e.z)) { bd = d; best = e; } }
-      pl.bt = best ? .9 / pl.bud : .25;
-      if (best) { const ty = best.y + eh(best) * .6 - pl.by; shots.push({ x: pl.bx, y: pl.by, z: pl.bz, vx: (best.x - pl.bx) / bd * 40, vy: ty / bd * 40, vz: (best.z - pl.bz) / bd * 40, k: 0, o: 0, d: 9 * pmul(), l: 2 }); sfx(2, pl.bx, pl.by, pl.bz, .3, 1.7); }
+      pl.bt = best ? .6 / pl.bud : .25;
+      if (best) { const ty = best.y + eh(best) * .6 - pl.by; shots.push({ x: pl.bx, y: pl.by, z: pl.bz, vx: (best.x - pl.bx) / bd * 40, vy: ty / bd * 40, vz: (best.z - pl.bz) / bd * 40, k: 0, o: 0, d: 16 * pmul(), l: 2 }); sfx(2, pl.bx, pl.by, pl.bz, .3, 1.7); }
     }
   }
 }

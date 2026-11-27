@@ -99,7 +99,7 @@ function build(R, floor) {
   const rect = (x0, z0, x1, z1, f) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) f(z * W + x, x, z); };
 
   // --- plan rooms. Room 1 is the vista room (open sky), the last one is the secret room (k 3).
-  const want = boss ? 2 : 8 + min(floor, 5);
+  const want = boss ? 2 : 9 + min(floor, 4);
   for (let t = 0; t < 900 && rooms.length < want; t++) {
     const n = rooms.length, sr = !boss && n == want - 1, a = boss ? n * 5 : n == 1 ? pk([2, 4]) : n && !sr ? wp(th.a) : 0;
     const [lo, hi] = boss ? [8 + n * 21, 8 + n * 21] : !n ? [7, 9] : sr ? [5, 6] : [[6, 12], [10, 15], [12, 16], [13, 16], [10, 14]][a].map((q) => max(q, n < 4 ? 11 : 0));
@@ -280,7 +280,7 @@ function build(R, floor) {
         // the first long gallery gets stairs down into the hall, the others a jump pad
         const o = at(ci(pu, 0));
         lamp(o.x + DX[s] * .35, o.y + 2.3, o.z + DZ[s] * .35, 8, .9, 1, s, 1, 1.5);
-        if (n > 7 && !r.st) { r.st = 1; stair(ci(u + 4, 2), s, 6, r.y + 3); continue; }
+        if (n > 7 && !r.sw) { r.sw = 1; stair(ci(u + 4, 2), s, 6, r.y + 3); continue; }
         pf.push(() => [2, 3, 4, 5].every((v) => flat(ci(pu, v), r)) && pads.push({ ...at(p), vx: DX[s] * v, vy: 13, vz: DZ[s] * v }) && rect(2, 0, 6, 1, (i, v) => keep(ci(pu, v), 0)));
       }
     }
@@ -394,6 +394,7 @@ function build(R, floor) {
     if (!add('exit', r)) return 0;
     for (const t of 'hp hp ar gr a a a'.split(' ')) add(t, r, ri(1, 4));
     for (const t of 'hp ar gr a a a'.split(' ')) add(t, r0, ri(1, 4));
+    add('shop', r0, 0);
   } else {
     // arenas (lockdown fights): the farthest big rooms; every entrance gets a slab door
     for (const r of order) if (ar.length < 1 + (floor > 3) && !r.hs && r.w > 9 && r.h > 9) {

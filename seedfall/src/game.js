@@ -48,15 +48,18 @@ export function loadFloor() {
   });
   ents = []; picks = []; bars = []; objs = []; pools = []; tele = []; exitP = 0; seen.fill(0); FX.clear(); resetW();
   Object.assign(G, { boss: 0, bossName: '', ar: 0, alarm: 0, ft: 0, shake: 0, nums: [], prompt: '' });
+  Object.assign(R.cam, { alarm: 0, hurt: 0, warp: 0, roll: 0 });
+  for (const k in rooms) delete rooms[k];
   for (const r of L.rooms) rooms[r.i] = r;
   for (const s of L.sp) {
     const o = { t: s.t, n: s.n, x: s.x, y: s.y, z: s.z, o: 0 };
     if (s.t == 'e') spawnEnemy(s.n, s.x, s.y, s.z, 0, s.el);
     else if (s.t == 'bar') bars.push({ x: s.x, y: s.y, z: s.z, hp: 15, f: 0 });
     else if (s.t == 'exit') exitP = s;
-    else if (s.t == 'chest' || s.t == 'shop') { o.c = [30, 35, 80][s.n] + G.floor * 5; objs.push(o); }
+    else if (s.t == 'chest' || s.t == 'shop') { o.c = [40, 40, 100][s.n] + G.floor * [8, 8, 20][s.n]; objs.push(o); }
     else picks.push(o);
   }
+  for (const e of ents) if (e.tp == 10) { const r = rooms[RM[(e.z | 0) * W + (e.x | 0)]]; if (r && r.k == 1) e.rm = r; }
   pdT = 0; lastPc = (L.sz | 0) * W + (L.sx | 0);
   music(G.seed, G.floor, L.boss ? 1 : 0);
   objective();
@@ -138,7 +141,8 @@ export const los = (x, y, z, tx, ty, tz) => { const l = hypot(tx - x, ty - y, tz
 // ---------- damage
 export function damage(d, x, z) {
   if (G.god || G.st != 1 || pl.inv > 0) return;
-  if (G.hard) d *= 1.35;
+  d *= (G.hard ? 1.35 : 1) * (1 + (G.floor - 1) * .04) * (1 + (G.floor > 12) * .15 * ((G.floor - 1) / 12 | 0));
+  pl.rgt = 3;
   const a = min(pl.ar, d * .6); pl.ar -= a; pl.hp -= d - a;
   pl.hurt = max(pl.hurt, min(1, .3 + d / 25)); G.shake = max(G.shake, min(.6, d / 20)); pl.roll += (rnd() - .5) * min(.1, d / 150); sfx(9);
   if (x != null) { G.dx = x; G.dz = z; G.dd = 1; }
@@ -162,6 +166,7 @@ const drop = (x, z, t, n) => picks.push({ t, n, x, y: ground(x, z, .2), z });
 // k: damage kind (see hit() in ai.js). (dx,dz): direction of the shot. cr: critical hit.
 export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0, cr = 0) {
   if (e.hp <= 0) return;
+  if (e.rm && !e.rm.st) return say('SHIELDED // ENTER THE ROOM');
   if (pl.exe && e.hp < e.mh * .3) d *= 2;
   d = hit(e, d * (cr ? pl.crit : 1), x, y, z, k, dx, dz);
   wake(e);
@@ -170,7 +175,7 @@ export function hurt(e, d, x, y, z, k = 0, dx = 0, dz = 0, cr = 0) {
   num(e, x, y, z, d, cr);
   FX.burst(cr ? 9 : 5, x, y, z, 5, .35, .04, 4, cr ? 3.5 : 2, .6, 0, 10);
   sfx(cr ? 28 : 6, x, y, z, .5);
-  G.hit = .15; if (cr) { G.crit = .25; pl.hp = min(pl.mh, pl.hp + pl.vamp); }
+  G.hit = .15; if (cr) { G.crit = .25; if (!pl.lc) pl.hp = min(pl.mh, pl.hp + pl.vamp); pl.lc = 1; }
   if (!k && pl.fire) e.bn = 3;
   if ((k == 1 || k == 6) && pl.cryo) e.sl = 1.5;
   if (e.hp <= 0) kill(e, k);
@@ -179,15 +184,16 @@ function kill(e, k) {
   const cy = e.y + eh(e) / 2, boss = e == G.boss, c0 = G.combo;
   G.kills++; G.kill = .3; G.ck++; G.ct = 1; G.combo = 1 + min(4, G.ck >> 1);
   if (G.combo > c0) sfx(51, undefined, 0, 0, .6, .8 + G.combo * .1);
-  G.score += e.mh * G.combo * (1 + G.floor / 4) | 0;
+  if (!e.nr) G.score += e.mh * G.combo * (1 + G.floor / 4) | 0;
   pl.hp = min(pl.mh, pl.hp + pl.leech); if (pl.adr) pl.adt = 3;
   G.stop = boss ? .3 : e.mh > 150 ? .07 : G.stop;
   sfx(8, e.x, cy, e.z, 1, boss ? .5 : 1);
   FX.boom(e.x, cy, e.z, er(e) * 2.2);
   e.h = e.a = 0;
   FX.wreck(() => { trs(M, MD.ID, e.x, e.y, e.z, 0, -e.yaw, 0); MD.enemy(e.tp, M, e); }, e.x, cy, e.z);
-  scrap(e.x, cy, e.z, (boss ? 120 : e.mh / 12 + 2) * G.combo * (pl.mag > 1 ? 1.25 : 1));
-  if (k == 3) { drop(e.x, e.z, 'hp', 1); pl.ar = min(100, pl.ar + (pl.mel > 1 ? 15 : 0)); }
+  if (k == 3) pl.ar = min(100, pl.ar + (pl.mel > 1 ? 15 : 0));
+  if (e.nr) { }   // from a hive: no reward
+  else if (scrap(e.x, cy, e.z, (boss ? 150 : e.mh / 20 + 1) * (.85 + G.combo * .15) * (pl.mag > 1 ? 1.25 : 1)), k == 3 && rnd() < .35) drop(e.x, e.z, 'hp', 1);
   else if (rnd() < .28 * pl.luck) {
     // drop what the player needs: health when low, else ammo for an owned weapon, else armour
     const a = [1, 2, 3, 4].filter((i) => pl.own.some((o, w) => o && AT[w] == i) && pl.am[i] < AMAX[i] * pl.cap * .6);
@@ -196,7 +202,7 @@ function kill(e, k) {
   if (pl.chain) explode(e.x, cy, e.z, 2.8, 35, 1);
   died(e);
   if (boss) {
-    G.boss = 0; G.shake = 2; say(G.bossName + ' DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5);
+    G.boss = 0; G.shake = 2; tele = []; say(G.bossName + ' DESTROYED // EXIT OPEN'); for (let i = 0; i < 6; i++) FX.boom(e.x + rnd() * 4 - 2, e.y + rnd() * 3, e.z + rnd() * 4 - 2, 2.5);
     for (const o of ents) if (o != e) hurt(o, 1e4, o.x, o.y + 1, o.z, 2);
   }
 }
@@ -220,18 +226,18 @@ export function explode(x, y, z, r, d, who) {
 }
 
 // ---------- arenas: a room locks, waves teleport in, the room opens when all are dead
-const MIX = [0, 0, 1, 2, 5, 5, 3, 6, 6, 7, 8, 9, 9];
+const MIX = [0, 0, 1, 1, 2, 5, 5, 3, 6, 6, 7, 8, 9, 9];
 function wave(a) {
   a.w++;
   for (let n = 2 + a.w + G.floor / 2 | 0; n--;) {
     const p = a.r.pts[rnd() * a.r.pts.length | 0];
-    tele.push({ x: p.x, y: p.y, z: p.z, n: MIX[rnd() * min(MIX.length, 3 + G.floor * 1.2) | 0], el: G.floor > 3 && rnd() < .1 ? 1 + rnd() * 3 | 0 : 0, t: .8 + rnd() * .6, r: a.r });
+    tele.push({ x: p.x, y: p.y, z: p.z, n: MIX[rnd() * min(MIX.length, 2 + G.floor * 1.5) | 0], el: G.floor > 3 && rnd() < .1 ? 1 + rnd() * 3 | 0 : 0, t: .8 + rnd() * .6, r: a.r });
   }
   sfx(38, pl.x, pl.y, pl.z);
 }
 function arena(pc) {
   const r = rooms[RM[pc]], a = G.ar;
-  if (r && r.k == 1 && !r.st && pl.x > r.x + 1.5 && pl.x < r.x1 - 1.5 && pl.z > r.z + 1.5 && pl.z < r.z1 - 1.5) {
+  if (r && r.k == 1 && !r.st && pl.x > r.x + .4 && pl.x < r.x1 - .4 && pl.z > r.z + .4 && pl.z < r.z1 - .4) {
     r.st = 1; G.ar = { r, w: 0, n: G.floor > 6 ? 3 : 2 }; G.alarm = 1; sfx(31); say('LOCKDOWN // SURVIVE');
     for (const d of r.dr) if (!d.lk) d.lk = 1;
     for (const e of ents) if (e.x > r.x && e.x < r.x1 && e.z > r.z && e.z < r.z1) { e.ar = r; wake(e, 1); }
@@ -268,7 +274,7 @@ export function update(dt) {
     pl.dc = pl.dcd; pl.dt = .17; pl.vx = wx * 2.8; pl.vz = wz * 2.8; sfx(44, undefined, 0, 0, .5);
     if (pl.ph) pl.inv = .3;
   }
-  if (pl.ph && pl.dt > 0) for (const e of ents) if (!e.dh && hypot(e.x - pl.x, e.z - pl.z) < er(e) + .9) { e.dh = 1; hurt(e, 45, e.x, e.y + 1, e.z, 3, pl.vx, pl.vz); }
+  if (pl.ph && pl.dt > 0) for (const e of ents) if (!e.dh && hypot(e.x - pl.x, e.z - pl.z) < er(e) + .9) { e.dh = 1; hurt(e, 45, e.x, e.y + 1, e.z, 7, pl.vx, pl.vz); }
   if (pl.dt <= 0) for (const e of ents) e.dh = 0;
   // slide: low and fast, keeps its direction
   if (IN.c && pl.slc < 0 && pl.gnd && wl) { pl.slt = .6; pl.slc = 1.1; pl.vx = wx * 1.7; pl.vz = wz * 1.7; sfx(53, undefined, 0, 0, .5); }
@@ -294,7 +300,7 @@ export function update(dt) {
   if (pl.gnd && sp2 > 1 && pl.slt < 0) { const b = pl.bob; pl.bob += sp2 * dt * 1.75; if ((b / PI | 0) != (pl.bob / PI | 0)) sfx(14, undefined, 0, 0, .35, (pl.ft ^= 1) ? .9 : 1.1); }
   pl.pitch = clamp(pl.pitch, -1.5, 1.5);
   pl.hurt = max(0, pl.hurt - dt * 4);
-  if (pl.ar < 25 + 25 * pl.regen && pl.regen) pl.ar += dt * 2;
+  if ((pl.rgt -= dt) < 0 && pl.ar < 25 + 25 * pl.regen && pl.regen) pl.ar += dt * 3;
   const pc = (pl.z | 0) * W + (pl.x | 0);
   // sludge, pits
   if (FL[pc] & 2 && pl.gnd && pl.hz < 0) { pl.hz = .5; damage(6); G.pf = .6; }
@@ -324,8 +330,8 @@ export function update(dt) {
     if (flood(pc, PD) < 30) flood(lastPc, PD); else { lastPc = pc; if (!(FL[pc] & 34)) pl.ls = [pl.x, pl.y, pl.z]; }
     for (let i = 0; i < N; i++) if (PD[i] >= 0 && PD[i] < 13) seen[i] = 1;
     objective();
-    arena(pc);
   }
+  arena(pc);
 
   // --- doors. lk: 1 locked by an arena, 2 secret wall (opens only when broken)
   for (const d of L.doors) {
@@ -350,7 +356,7 @@ export function update(dt) {
     if (e.kx || e.kz) { if (ET[e.tp][1]) move(e, e.kx * dt, e.kz * dt, er(e), eh(e)); e.kx *= 1 - min(1, dt * 8); e.kz *= 1 - min(1, dt * 8); }
     if (e.bn > 0) {
       e.bn -= dt; FX.spawn(e.x, e.y + eh(e) * rnd(), e.z, rnd() - .5, 1.5, rnd() - .5, .4, .12, 3, 1.2, .2);
-      if ((G.fr + (e.s * 30 | 0)) % 20 == 0) hurt(e, 7, e.x, e.y + eh(e) * .6, e.z, 4);
+      if ((e.bk = (e.bk || 0) - dt) < 0) { e.bk = .33; hurt(e, 7, e.x, e.y + eh(e) * .6, e.z, 4); }
     }
   }
   const heat = enemies(dt);
@@ -418,7 +424,8 @@ export function update(dt) {
       return 0;
     }
     if (d > .9 * pl.mag || abs(p.y - pl.y) > 1.6) return 1;
-    if (t == 'hp') { if (pl.hp >= pl.mh) return 1; pl.hp = min(pl.mh, pl.hp + (n ? 10 : 25)); say(n ? '+10 HEALTH' : '+25 HEALTH'); }
+    if (t == 'key' || t == 'cell') { const r = rooms[RM[(p.z | 0) * W + (p.x | 0)]]; if (r && r.k == 1 && !r.st) return 1; }
+    if (t == 'hp') { if (pl.hp >= pl.mh) return 1; pl.hp = min(pl.mh, pl.hp + (n == 1 ? 10 : 25)); say(n == 1 ? '+10 HEALTH' : '+25 HEALTH'); }
     else if (t == 'ar') { if (pl.ar >= 100) return 1; pl.ar = min(100, pl.ar + 30); say('+30 ARMOUR'); }
     else if (t == 'gr') { if (pl.gr >= pl.gm) return 1; pl.gr++; say('+1 GRENADE'); }
     else if (t == 'key') { pl.key = 1; say('KEY ACQUIRED // FIND THE EXIT'); sfx(12); }
@@ -441,15 +448,15 @@ export function update(dt) {
   for (const o of objs) {
     const near = hypot(o.x - pl.x, o.z - pl.z) < 1.7 && abs(o.y - pl.y) < 1.5;
     if (o.t == 'chest') {
-      if (near && !o.o) { o.o = .01; sfx(40, o.x, o.y, o.z); scrap(o.x, o.y + .8, o.z, 20 + G.floor * 4); drop(o.x + .8, o.z, rnd() < .5 ? 'ar' : 'a', 1 + rnd() * 4 | 0); }
+      if (near && !o.o) { o.o = .01; sfx(40, o.x, o.y, o.z); scrap(o.x, o.y + .8, o.z, 20 + G.floor * 4); drop(o.x + (ground(o.x + .8, o.z, .2) - o.y < .5 ? .8 : -.8), o.z, rnd() < .5 ? 'ar' : 'a', 1 + rnd() * 4 | 0); }
       if (o.o) o.o = min(1, o.o + dt * 3);
     } else if (near && !o.o) {
       const c = ceil(o.c * (pl.luck > 1 ? .75 : 1));
       G.prompt = ['REPAIR +60', 'FULL AMMO', 'UPGRADE'][o.n] + '  ' + c;
       if (use) {
-        if (pl.sc < c) { sfx(23); say('NOT ENOUGH SCRAP'); }
+        if (pl.sc < c || !o.n && pl.hp >= pl.mh) { sfx(23); say(pl.sc < c ? 'NOT ENOUGH SCRAP' : 'NO REPAIR NECESSARY'); }
         else {
-          pl.sc -= c; sfx(30); o.c = o.c * 1.5 | 0;
+          pl.sc -= c; sfx(30); o.c = o.c * 1.6 | 0;
           if (!o.n) pl.hp = min(pl.mh, pl.hp + 60);
           else if (o.n < 2) for (let i = 1; i < 5; i++) pl.am[i] = AMAX[i] * pl.cap | 0;
           else { o.o = 1; G.up = 1; G.st = 2; }

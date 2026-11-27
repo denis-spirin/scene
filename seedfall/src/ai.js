@@ -33,7 +33,7 @@ export const ET = [
   [1700, 3, 1.3, 2.6, 15, 40, 1.4, 1],     // 11 WARDEN
   [2600, 3.2, 1.4, 1.8, 20, 40, 1.5, 0],   // 12 MATRIARCH
   [2600, 0, 1.8, 4, 9, 60, 1.6, 0],        // 13 THE CORE (damage: laser arm)
-  [140, 0, .5, 2, 0, 0, 1, 0]];            // 14 pylon
+  [100, 0, .5, 2, 0, 0, 1, 0]];            // 14 pylon
 export const isBoss = (tp) => tp == 4 || tp > 10 && tp < 14;
 const FLY = (tp) => tp == 2 || tp == 11;
 const PH = { 4: [.75, .5, .25], 11: [.5], 12: [.5], 13: [.66, .33] };   // boss phase thresholds (hp fraction)
@@ -47,8 +47,12 @@ let e, T, d, dx, dz, mx, mz, sp, face, dt, hzT = 0, lv;
 // el: elite affix (0 none, 1 volatile, 2 shielded, 3 swift). Elites: 1.25x size (e.sz; e.r, e.hh = radius, height), 2.2x hp.
 export function spawnEnemy(tp, x, y, z, st = 0, el = 0) {
   const T = ET[tp], s = el ? 1.25 : 1;
-  const o = { tp, x, y: y + (FLY(tp) ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: T[0] * (1 + (G.floor - 1) * .05) * (el ? 2.2 : 1), st, el, sl: 0, bn: 0, sh: 0, k: 0, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c: [0, 1, 2].map((j) => parseInt(ECOL[tp * 4 + j], 16) / 15 * (.8 + rnd() * .3)), vy: 0, gnd: 1, lt: rnd() * .2, sz: s, r: T[2] * s, hh: T[3] * s, sd: 1, ft: 0, bp: 0, ph: 0, ac: 0, cl: +(tp == 9), im: tp == 11, sg: 0, aa: 0, wv: 6 };
+  const o = { tp, x, y: y + (FLY(tp) ? 1.2 : 0), z, yaw: rnd() * 6.28, hp: T[0] * (1 + (G.floor - 1) * .08) * (el ? 2.2 : 1), st, el, sl: 0, bn: 0, sh: 0, k: 0, sc: 0, cd: .5 + rnd(), a: 0, h: 0, w: 0, s: rnd(), c: [0, 1, 2].map((j) => parseInt(ECOL[tp * 4 + j], 16) / 15 * (.8 + rnd() * .3)), vy: 0, gnd: 1, lt: rnd() * .2, sz: s, r: T[2] * s, hh: T[3] * s, sd: 1, ft: 0, bp: 0, ph: 0, ac: 0, cl: +(tp == 9), im: tp == 11, sg: 0, aa: 0, wv: 6 };
   o.mh = o.hp;
+  if (!FLY(tp) && blk(o.x, o.y, o.z, o.r, o.hh)) for (let k = 0; k < 8; k++) {
+    const a = k * PI / 4, nx = x + cos(a) * .25, nz = z + sin(a) * .25;
+    if (!blk(nx, o.y, nz, o.r, o.hh)) { o.x = nx; o.z = nz; break; }
+  }
   if (tp == 6 || el == 2) o.sh = o.sm = tp == 6 ? 80 * s * s : o.mh * .4;
   ents.push(o);
   if (isBoss(tp)) {
@@ -97,7 +101,7 @@ function muz(o) {
 function shoot(v, k, dm, ang = 0, flat = 0, b = 0) {
   let [x, y, z] = muz(e), tx = pl.x - x, ty = pl.y + 1.1 - y, tz = pl.z - z;
   v *= G.hard ? 1.3 : 1;
-  const tt = hypot(tx, ty, tz) / v * .5;
+  const tt = hypot(tx, ty, tz) / v * ((e.sc = -~e.sc) & 1 ? .5 : 1);
   tx += pl.vx * tt; tz += pl.vz * tt;
   if (flat) { tx = sin(ang); tz = -cos(ang); ty = 0; x = e.x; y = e.y + 1.1; z = e.z; }
   else { const c = cos(ang), s = sin(ang), t = tx * c - tz * s; tz = tx * s + tz * c; tx = t; }
@@ -245,7 +249,7 @@ const BH = [
     nav(); if (ready() && d < T[5] && e.wl && hgt()) wind(0, .5, 1.3, 1, 52);
   },
   // 10 hive: pulses 0.9 s, then a crawler (every 5 s, at most 4 alive)
-  () => { if (ready() && cnt(0, e) < 4) wind(0, .9, .6); },
+  () => { if (ready() && cnt(0, e) < 4 && e.sc < 6) wind(0, .9, .6); },
   // 11 WARDEN: flying; immune while its pylons live (12 s vulnerable, then new pylons); beam sweeps, bolt fans, drones
   () => {
     e.im = cnt(14) > 0;
@@ -294,20 +298,20 @@ const BH = [
 ];
 const AC = [
   (n) => n ? e.cd = 1 + rnd() * .6 : leap(pl.x + dx / d * .8, pl.z + dz / d * .8, .42, 4.6),
-  (n) => n || (shoot(15, 2, T[4]), snd(16, .7)),
-  (n) => n || (shoot(17, 2, T[4], (rnd() - .5) * .08), snd(16, .5, 1.5)),
+  (n) => n || (shoot(22, 2, T[4]), snd(16, .7)),
+  (n) => n || (shoot(19, 2, T[4], (rnd() - .5) * .24), snd(16, .5, 1.5)),
   (n) => {
     if (n > 0) { if (d < 2.7 && hgt() && front(.3)) { dmg(15); snd(17, 1, .6); } }
     else if (!n) { e.m = 2; e.mt = 1.3; e.cx = dx / d; e.cz = dz / d; }
   },
   (n) => {
     if (n == -2) { e.im = 1; e.vt = 10; for (let q = 0; q < 3 + e.ph; q++) { const p = spot(); p && warp(0, p); } }
-    else if (!n) { ring(16 + e.ph * 2, 9, T[4]); snd(16, 1, .6); }
+    else if (!n) { ring(16 + e.ph * 2, 12, T[4]); snd(16, 1, .6); }
     else if (n == 1) { for (let q = -1; q < 2 + (e.ph > 2); q++) shoot(14, 3, 20, q * .2, 0, 3); snd(3); }
     e.cd = 1.7 - e.ph * .25;
   },
   (n) => n || (e.hp = 0, blast(e)),
-  (n) => n || (shoot(14, 2, T[4], (rnd() - .5) * .1), snd(16, .6, .8)),
+  (n) => n || (shoot(20, 2, T[4], (rnd() - .5) * .1), snd(16, .6, .8)),
   (n) => {
     if (n) return;
     const q = muz(e), s = rnd() < .5 ? 1 : -1;
@@ -321,7 +325,7 @@ const AC = [
   (n) => n == -1 ? (e.ut = 1.6, e.ux = -dx / d, e.uz = -dz / d) : n || leap(pl.x + pl.vx * .2, pl.z + pl.vz * .2, .38, 7),
   (n) => {
     const x = e.x + mx * (e.r + .6), z = e.z + mz * (e.r + .6);
-    if (!n && !blk(x, e.y, z, .4, .7)) { spawnEnemy(0, x, e.y, z, 1).pa = e; FX.burst(14, x, e.y + .4, z, 4, .5, .05, .6, 1.4, .3, 0, 8); snd(38, .6, 1.3); }
+    if (!n && !blk(x, e.y, z, .4, .7)) { Object.assign(spawnEnemy(0, x, e.y, z, 1), { pa: e, nr: 1 }); e.sc++; FX.burst(14, x, e.y + .4, z, 4, .5, .05, .6, 1.4, .3, 0, 8); snd(38, .6, 1.3); }
   },
   (n) => {
     if (n == -2 || n == 2) for (let q = 0; q < 2 + !n; q++) { const p = spot(); p && warp(2, p); }
@@ -367,7 +371,7 @@ export function hit(o, v, x, y, z, k, dx, dz) {
 // Hook: called by the core when enemy o dies (after the common death effects).
 export function died(o) {
   if (o.tp == 5 || o.el == 1) blast(o);
-  if (o.tp == 14 && !cnt(14) && G.boss) { G.boss.vt = 12; sfx(33, o.x, o.y, o.z, 1, .6); shake(.5); }
+  if (o.tp == 14 && !cnt(14) && G.boss) { G.boss.vt = 8; sfx(33, o.x, o.y, o.z, 1, .6); shake(.5); }
   if (isBoss(o.tp)) for (const q of ents) if (q.hp > 0) { q.hp = 0; FX.boom(q.x, q.y + q.hh / 2, q.z, q.r * 2); }
 }
 
