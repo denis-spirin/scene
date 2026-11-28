@@ -42,7 +42,7 @@ npm test                  # node --test test/*.test.mjs
 ## Packer (`tools/pack.mjs`, `tools/cm.mjs`)
 - Shipped file = UTF-16LE with BOM: context-mixing data (about 15.95 bits in each code unit) + small decoder.
   The decoder writes back the original HTML with `document.write`. Works from `file://` and https.
-- Seedfall v2: PLAIN_KB KB plain HTML -> GZIP_KB KB gzip -> SHIP_KB KB packed. Unpack time about 0.6 s. (v1: 83.9 -> 36.7 -> 28.9 KB.)
+- Seedfall v3: 187.6 KB plain HTML -> 84.8 KB gzip -> 62.1 KB packed. Unpack time about 0.6 s. (v1: 83.9 -> 36.7 -> 28.9 KB.)
 - Never edit `index.html` by hand. The size text on the title screen is part of the packed data.
 - Source-level byte tricks (shorter names, CSS on one line) save almost nothing after this packer.
   Spend effort on features, not on manual minification.
