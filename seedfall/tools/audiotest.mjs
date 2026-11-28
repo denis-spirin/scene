@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const quick = process.argv.includes('--quick');
 const NS = fs.readFileSync('src/audio.js', 'utf8').match(/const D = "(.*?)";/)[1].split(' ').length;
-execSync('npx esbuild src/audio.js --bundle --format=iife --global-name=A --outfile=/tmp/audio_a.js --log-level=warning');
+execSync('npx esbuild src/audio.js --bundle --format=iife --global-name=A --define:DEBUG=false --outfile=/tmp/audio_a.js --log-level=warning');
 fs.writeFileSync('/tmp/audio_test.html', `<!doctype html><meta charset=utf-8><script>
 // Probes: collect buffers, mirror the output to analysers, log every source start.
 const cb = AudioContext.prototype.createBuffer;

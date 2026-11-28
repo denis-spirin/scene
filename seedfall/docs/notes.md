@@ -62,6 +62,7 @@ Run `node build.mjs --tune` (4-6 min) when the source changes much, then `node b
 - `node tools/play.mjs --seeds a,b --to 13`: the god-mode bot plays to the victory state.
 - `node tools/smoke.mjs`: the packed `index.html` starts from `file://` and http.
 - `node tools/audiotest.mjs`: every effect and music mode is measured (duration, level, spectrum).
+- `node tools/demo.mjs --all`: records the demo movie (virtual clock, bot player, offline sound track). See `AGENTS.md`.
 - Not testable here: frame rate on a real GPU, sound by ear, mouse feel.
 
 ## How version 2 was made

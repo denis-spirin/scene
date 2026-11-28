@@ -20,7 +20,7 @@ Demoscene-style tests: max features, min bytes. One game = one folder = one self
 <game>/index.html   shipped file (built, committed)
 <game>/src/         ES modules, src/gl/*.glsl, shell.html (CSS + HUD markup)
 <game>/build.mjs    bundle + minify + pack
-<game>/tools/       shot.mjs play.mjs smoke.mjs size.mjs pack.mjs cm.mjs tune.mjs minglsl.mjs modelgen.mjs propgen.mjs audio*.mjs
+<game>/tools/       shot.mjs play.mjs smoke.mjs demo.mjs demo-audio.mjs size.mjs pack.mjs cm.mjs tune.mjs minglsl.mjs modelgen.mjs propgen.mjs audio*.mjs
 <game>/test/        node tests for pure logic
 <game>/docs/        notes.md: architecture and size results
 .work/              scratch copies for subagents, SPEC.md (interfaces), CRITIC-*.md (reviews) (git-ignored)
@@ -37,6 +37,8 @@ node tools/smoke.mjs      # packed release starts and renders
 node tools/size.mjs       # minified bytes for each source file
 node tools/audiotest.mjs  # effects and music give sane output
 npm test                  # node --test test/*.test.mjs
+node tools/demo.mjs --scout s8 --secs 110   # time line of floor 8 (one small picture each second) -> /tmp/demo/s8.scout.jpg
+node tools/demo.mjs --all --gpu [--size 1920x1080] [--preview] [--keep]  # demo movie: all scenes of the storyboard, then join -> demo/seedfall-demo.mp4
 ```
 
 ## Packer (`tools/pack.mjs`, `tools/cm.mjs`)
@@ -75,10 +77,22 @@ npm test                  # node --test test/*.test.mjs
 - Reviewer briefs: "do not edit", ask for ranked problems with file:line, numbers, and the cheapest high-value fixes.
 - Agents report "changes needed in files I do not own" as code. Read these: they hold the integration work.
 
+## Demo movie (`tools/demo.mjs`, `tools/demo-audio.mjs`)
+- No GPU here, so no real-time capture. The page gets a virtual clock (rAF, timers, `performance.now`, seeded `Math.random`):
+  one loop pass with dt = 1/60 s for each frame, then a screenshot. The result is exact 60 fps and repeatable.
+- Sound: `audio.js` logs its calls in the dev build (`window.AL`); `demo-audio.mjs` replays the log through the real sound
+  engine in an `OfflineAudioContext` (one render for the whole movie, so the music cross-fades at the cuts).
+- The player is a bot with a spring on the aim, strafing and weapon rules. Scout a floor first, then set `until` and `dur`.
+- GPU: `--gpu` runs Chrome with a window under `xvfb-run` with the Mesa D3D12 driver (`--use-angle=gl`, `GALLIUM_DRIVER=d3d12`):
+  it uses the Windows GPU, 0.14 s for each 1920x1080 frame. Headless Chrome is software only (0.8 s for each 1280x720 frame).
+  Never open the window on the owner's desktop (`DISPLAY=:0`).
+- Preview first (`--preview`: small, same run), then the full render in the background.
+- A shell loop `until ! pgrep -f "x"` matches its own command line and never ends. Wait on the task notification.
+
 ## Environment
 - Chrome: `/usr/bin/google-chrome`, driven by `playwright-core`.
 - WebGL2 in headless needs `--use-angle=swiftshader --enable-unsafe-swiftshader`. Software rendering:
-  good for images, useless for frame rate. The owner checks frame rate on a real GPU.
+  good for images, useless for frame rate. For the real GPU see "Demo movie" (`--gpu`); measured there at 1920x1080 with vsync off: about 2 ms between frames (floors 1, 8, 11).
 - No pointer lock in headless. Drive the game through `window.D`.
 - Read WebGL pixels only in a `requestAnimationFrame` callback of the same frame.
 - `package.json` needs `"type": "module"`.

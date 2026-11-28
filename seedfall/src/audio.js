@@ -90,9 +90,10 @@ export function audioInit() {
   W && music(...W); // music() called before audioInit starts now
 }
 
-export function listener(x, y, z, w) { L = [x, y, z, w]; }
+export function listener(x, y, z, w) { L = [x, y, z, w]; DEBUG && self.AL && AL.push(['l', x, y, z, w]); }
 
 export function sfx(i, x, y, z, v = 1, r = 1) {
+  DEBUG && self.AL && AL.push(['s', i, x, y, z, v, r]);   // event log for tools/demo.mjs
   let e = X && E[i], p = 0, d = 0, a, c;
   if (!e || V[i] > 4) return;
   if (x != null) {
@@ -132,6 +133,7 @@ const pr = R => [0, 1, 2, 3].map(i => i && [5, 3, 6, 4, 2][R() * 5 | 0]);
 // patterns, colour row of SX]
 export function music(s, f, md = 0) {
   W = [s, f, md];
+  DEBUG && self.AL && AL.push(['m', s, f, md]);
   if (!X) return;
   let t = X.currentTime, R = P(s ^ f * 0x9E3779B9 ^ md << 9), x = SX[md > 1 ? 4 : (f - 1) / 3 % 4 | 0], b = md == 1, g = new GainNode(X, { gain: 0 }), o = [],
     pf = new BiquadFilterNode(X, { frequency: 300, Q: 3 }), lf = new OscillatorNode(X, { frequency: .05 + R() * .1 }), pg = new GainNode(X, { gain: 0 }), sd;
@@ -176,7 +178,7 @@ function tick() {
   }
 }
 
-export function intensity(v) { IT = v; }
+export function intensity(v) { IT = v; DEBUG && self.AL && AL.push(['i', v]); }
 
 // Master and music volume, 0..1 each, applied smoothly.
 export function volume(a, b) {
