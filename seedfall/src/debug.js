@@ -118,6 +118,8 @@ export function debugInit(api) {
       IN.fire = e ? 1 : 0;
       const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw);
       IN.f = mx * s - mz * c; IN.s = mx * c + mz * s; IN.j = 0;
+      // press use at a switch (on and off, the core needs the edge)
+      IN.use = GM.objs.some((o) => o.t == 'sw' && !o.o && Math.hypot(o.x - pl.x, o.z - pl.z) < 1.5) ? G.fr & 1 : 0;
     },
     // Material test room. swatch(): all materials on one wall (5 x 4 panels of 2 m, material 0 at the bottom left).
     // swatch(m): camera near material m. swatch(m, 1): material m on the floor and on a wall, low camera.
