@@ -1,5 +1,5 @@
 // Builds the static level mesh from the cell grid. Vertex: x,y,z, nx,ny,nz, material, ao.
-import { W, F, C, RR, RD, FM, CM, WM, SM, FL, RM, DI, DS, DX, DZ, L, ef, canStep, flood, TRIM, LAMP, SCREEN, GUN, GRATE, CABLE, ORGANIC, SIGN, HAZ } from './level.js';
+import { W, F, C, RR, RD, FM, CM, WM, SM, FL, RM, DI, DX, DZ, L, ef, canStep, flood, TRIM, LAMP, SCREEN, GUN, GRATE, CABLE, ORGANIC, SIGN, GREEBLE } from './level.js';
 
 let v;
 const AOF = [.45, .62, .82, 1];
@@ -53,18 +53,23 @@ function wall(x, z, d, y0, y1, m, i) {
   // concave corners are darker
   const la = d % 2 ? at(x - 1, z) : at(x, z - 1), lb = d % 2 ? at(x + 1, z) : at(x, z + 1);
   const ca = !open(la) || F[la] > y0 + .3 ? .6 : 1, cb = !open(lb) || F[lb] > y0 + .3 ? .6 : 1;
-  // open sky: from 7 m above the room (light wells: from 7 m below the windows) the wall is plain structure that fades
-  // into the haze over 14 m and ends there (material + 32, ao = 1 - height in the band / 14 m); the megashaft backdrop is above it
-  const s = FL[i] & 64 ? C[i] - (RM[i] > 254 ? 67 : 53) : 99;
+  // open sky: the wall ends at C - 53 (yards: 6-9 m, canyons: 12-16 m) under a coping; above it plain structure fades into the
+  // haze over 14 m (material + 32, ao = 1 - height in the band / 14 m); the megashaft backdrop is above it
+  // (only above outer walls: a thin wall with open space behind it, such as a keep in a yard, ends at its coping)
+  const s = FL[i] & 64 ? C[i] - 53 : 99;
   if (y1 > s) {
     const a = Math.max(y0, s), b = Math.min(y1, s + 14), A = 1 - (a - s) / 14, B = 1 - (b - s) / 14;
-    quad([ax, a, az], [bx, a, bz], [bx, b, bz], [ax, b, az], nx, 0, nz, L.th.c + 32, A, A, B, B);
+    let thin = 0;
+    for (let k = 2; k < 7; k++) { const j = at(x + DX[d] * k, z + DZ[d] * k); thin |= j >= 0 && F[j] < 90; }
+    if (!thin) quad([ax, a, az], [bx, a, bz], [bx, b, bz], [ax, b, az], nx, 0, nz, L.th.c + 32, A, A, B, B);
     if ((y1 = a) - y0 < .01) return;
+    if (y1 - y0 > 2) wb(x, z, d, 0, 1, 0, .28, y1 - .3, y1, L.th.t);
   }
   const bot = Math.abs(y0 - ef(i, d)) < .01 ? .5 : 1, top = Math.abs(y1 - C[i]) < .01 ? .65 : 1;
-  const band = (p, q, o0, o1) => quad([ax, p, az], [bx, p, bz], [bx, q, bz], [ax, q, az], nx, 0, nz, m, o0 * ca, o0 * cb, o1 * cb, o1 * ca);
+  const band = (p, q, o0, o1, mm = m) => quad([ax, p, az], [bx, p, bz], [bx, q, bz], [ax, q, az], nx, 0, nz, mm, o0 * ca, o0 * cb, o1 * cb, o1 * ca);
+  // THE CORE: a 1 m machine band at the base of room walls
   if (y1 - y0 <= 1.5) band(y0, y1, bot, top);
-  else { band(y0, y0 + .7, bot, 1); band(y0 + .7, y1 - .7, 1, 1); band(y1 - .7, y1, 1, top); }
+  else { band(y0, y0 + .7, bot, 1, L.sec == 3 && RM[i] < 255 && bot < 1 ? GREEBLE : m); band(y0 + .7, y1 - .7, 1, 1); band(y1 - .7, y1, 1, top); }
 }
 
 // Builds a mesh from box() calls in fn. For debug views.
@@ -75,9 +80,12 @@ export function buildMesh() {
   const th = L.th, RO = [], h = (x, z, k) => (x * 7 + z * 13 + k * 5) % 11;
   for (const r of L.rooms) RO[r.i] = r;
   // cells the player can reach (on foot from the start, or from a jump pad landing): they get railings at drops
+  // (all doors open except secret walls)
   const RC = new Int16Array(W * W), T = new Int16Array(W * W);
+  for (const d of L.doors) d.o = d.lk == 2 ? 0 : 1;
   flood((L.sz | 0) * W + (L.sx | 0), RC);
-  for (const p of L.pads) { flood((p.z + p.vz * .93 | 0) * W + (p.x + p.vx * .93 | 0), T); T.forEach((d, i) => d < 0 || (RC[i] = 1)); }
+  for (const d of L.doors) d.o = 0;
+  for (const p of L.pads) { flood((p.z + p.vz * .93 | 0) * W + (p.x + p.vx * .93 | 0), T); T.forEach((d, i) => d < 0 || RC[i] >= 0 || (RC[i] = 32000)); }
 
   // decoration on the wall side d of open cell i (the neighbour is solid rock)
   const side = (x, z, d, i, f, c, top) => {
@@ -109,6 +117,8 @@ export function buildMesh() {
       if (k == 3) wb(x, z, d, .08, .92, 0, .07, f + 1.15, f + 1.77, TRIM, SCREEN);
       if (k == 9) wb(x, z, d, .2, .8, 0, .05, f + .25, f + .6, GRATE);
     }
+    // shop: wayfinding strips around the kiosk
+    if (r.k == 2) wb(x, z, d, 0, 1, 0, .04, f + 2.3, f + 2.55, SIGN);
     if (tall) pipe(...pt(x, z, d, 0, .45, f + 5.2), d % 2 ? 0 : 1, 1, .28, th.p);
   };
 
@@ -171,7 +181,7 @@ export function buildMesh() {
         wb(x, z, d, .47, .53, .08, .12, f, c, GUN);
       }
       // railing where the floor drops by 0.9 m or more
-      if (!rr && (RC[i] >= 0 || FM[i] == HAZ) && open(j) && F[j] < f - .9) {
+      if (!rr && RC[i] >= 0 && open(j) && F[j] < f - .9) {
         wb(x, z, d, 0, 1, .03, .08, f + .95, f + 1.02, TRIM);
         wb(x, z, d, 0, 1, .04, .07, f + .5, f + .54, GUN);
         wb(x, z, d, 0, .06, .02, .09, f, f + .95, GUN, null, 4);
@@ -179,20 +189,15 @@ export function buildMesh() {
     }
   }
 
-  // door frames, on the room side (not on secret walls)
-  for (const r of L.rooms) for (const d of r.dr) if (!d.lk) {
-    const s = d.s, t = .14, f = .2, hh = 2.4, y0 = d.y;
-    if (s % 2 == 0) {
-      const xa = s ? r.x : r.x1 - t, xb = xa + t, k = 8 | (s ? 2 : 1);
-      box(xa, y0, d.z - 1 - f, xb, y0 + hh + f, d.z - 1, TRIM, 1, k);
-      box(xa, y0, d.z + 1, xb, y0 + hh + f, d.z + 1 + f, TRIM, 1, k);
-      box(xa, y0 + hh, d.z - 1, xb, y0 + hh + f, d.z + 1, TRIM, 1, 16 | 32 | k);
-    } else {
-      const za = s == 1 ? r.z1 - t : r.z, zb = za + t, k = 8 | (s == 1 ? 16 : 32);
-      box(d.x - 1 - f, y0, za, d.x - 1, y0 + hh + f, zb, TRIM, 1, k);
-      box(d.x + 1, y0, za, d.x + 1 + f, y0 + hh + f, zb, TRIM, 1, k);
-      box(d.x - 1, y0 + hh, za, d.x + 1, y0 + hh + f, zb, TRIM, 1, 1 | 2 | k);
-    }
+  // door and arch frames on the room side of the opening (key doors: a heavy frame with a sign band; none on sealed and secret doors)
+  for (const r of L.rooms) for (const d of r.dr) if (d.lk < 2 || d.lk > 3) {
+    const c0 = d.c[0], cx = c0 % W, cz = c0 / W | 0, n = d.c.length, hh = Math.min(C[c0] - d.y, 4.6), kd = d.lk > 3;
+    // the side of the opening that faces room r
+    const s = RM[c0 - DX[d.s] - DZ[d.s] * W] == r.i ? d.s : d.s + 2 & 3;
+    const t = kd ? .3 : .14, f = kd ? .34 : .2, p = s & 1, e = (s == 0 ? cx : s == 2 ? cx + 1 : s == 1 ? cz : cz + 1) + (s < 2 ? -t : 0), a = p ? cx : cz;
+    const B = (u0, u1, y0, y1, m) => p ? box(u0, y0, e, u1, y1, e + t, m, 1, 8) : box(e, y0, u0, e + t, y1, u1, m, 1, 8);
+    B(a - f, a, d.y, d.y + hh + f, TRIM); B(a + n, a + n + f, d.y, d.y + hh + f, TRIM); B(a, a + n, d.y + hh, d.y + hh + f, TRIM);
+    if (kd) B(a + .1, a + n - .1, d.y + hh + f, d.y + hh + f + .22, SIGN);
   }
 
   // tanks and vats (on their collision base) with glowing bands and a feed pipe to the ceiling
@@ -205,9 +210,10 @@ export function buildMesh() {
   }
   // wayfinding: chevrons on the corridor walls along the walk from the exit back to the start, pointing to the exit
   const ex = L.sp.find((s) => s.t == 'exit');
-  for (let i = (ex.z | 0) * W + (ex.x | 0), n = 0, j; DS[i] > 0; i = j, n++) {
+  for (const d of L.doors) d.o = d.lk == 2 ? 0 : 1;
+  for (let i = (ex.z | 0) * W + (ex.x | 0), n = 0, j; RC[i] > 0; i = j, n++) {
     j = i;
-    for (let d = 0; d < 4; d++) if (canStep(i, d) && DS[i + DX[d] + DZ[d] * W] == DS[i] - 1) j = i + DX[d] + DZ[d] * W;
+    for (let d = 0; d < 4; d++) if (canStep(i + DX[d] + DZ[d] * W, d + 2 & 3) && RC[i + DX[d] + DZ[d] * W] == RC[i] - 1) j = i + DX[d] + DZ[d] * W;
     if (j == i) break;
     const x = i % W, z = i / W | 0, e = j - i, y = F[i] + 1.35;
     if (FL[i] & 4 && !RR[i] && n % 6 == 3) for (let d = 0; d < 4; d++) if (F[i + DX[d] + DZ[d] * W] > 90 && (d % 2 ? e * e == 1 : e * e == W * W)) {
@@ -220,6 +226,7 @@ export function buildMesh() {
       break;
     }
   }
+  for (const d of L.doors) d.o = 0;
 
   // light fixtures: 0 ceiling panel, 1 wall cage lamp, 2 none, 3 strip, 4 hanging lamp (from the sky too)
   for (const l of L.lights) {
